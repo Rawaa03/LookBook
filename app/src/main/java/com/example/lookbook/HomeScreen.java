@@ -65,14 +65,26 @@ final class HomeScreen {
             TextView shuffle=host.text("↻ Shuffle",13,host.rose,true);
             r.addView(shuffle);
             shuffle.setOnClickListener(v->{host.shuffleDailyLook();host.home();});
-            LinearLayout show=host.row();
-            show.setGravity(17);
+            LinearLayout show=host.col();
+            show.setGravity(Gravity.CENTER);
+            show.setPadding(host.d(3),host.d(3),host.d(3),host.d(3));
             show.setBackground(host.shape(0xFFFFF3F5,20));
             LinearLayout.LayoutParams sp=host.p(-1,0);
             sp.weight=1;
             sp.topMargin=host.d(6);
             c.addView(show,sp);
-            for(WardrobeItem i:look)host.piece(show,i,0,false);
+            int columns=look.size()<=4?look.size():3;
+            for(int start=0;start<look.size();start+=columns){
+                LinearLayout row=host.row();
+                row.setGravity(Gravity.CENTER);
+                show.addView(row,new LinearLayout.LayoutParams(-1,0,1f));
+                int end=Math.min(start+columns,look.size());
+                int pieceCount=end-start;
+                float sideSpace=(columns-pieceCount)/2f;
+                if(sideSpace>0)row.addView(new View(host),new LinearLayout.LayoutParams(0,1,sideSpace));
+                for(int index=start;index<end;index++)host.piece(row,look.get(index),0,false,true);
+                if(sideSpace>0)row.addView(new View(host),new LinearLayout.LayoutParams(0,1,sideSpace));
+            }
             TextView open=host.text("View outfit  ›",14,host.rose,true);
             c.addView(open,host.p(-1,36));
             open.setOnClickListener(v->host.detail(look));
@@ -90,8 +102,7 @@ final class HomeScreen {
             tp.setMargins(host.d(3),0,host.d(3),0);
             tiles.addView(t,tp);
             t.setOnClickListener(v->{
-                host.filter=cat;
-                host.closet();
+                host.closet(cat);
                 }
             );
             }

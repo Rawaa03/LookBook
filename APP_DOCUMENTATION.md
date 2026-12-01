@@ -122,7 +122,7 @@ A new installation has an empty wardrobe. Sample image assets and sample seeding
 
 ### Generate and save a daily look
 
-`BaseLookBookActivity.randomLook()` chooses either a dress or a top/bottom pair, adds shoes when available, includes one `Accessories` item whenever the user owns one, and otherwise may add a bag. `currentDailyLook()` restores item IDs from session preferences, or generates a new selection if none can be restored. `HomeScreen` presents the current pieces without category labels. Its image slots share the available row width. Shuffle creates and persists a new selection. The heart toggles an `Outfit` with a stable ID generated from sorted item IDs. Saved daily looks appear in the outfits list and contribute to Favorites.
+`BaseLookBookActivity.randomLook()` chooses either a dress or a top/bottom pair, then adds one available shoe, accessory and bag. `currentDailyLook()` restores item IDs from session preferences, or generates a new selection if none can be restored. `HomeScreen` presents every selected piece without category labels. Up to four pieces use one row; larger looks wrap into three-column rows so five or more are not clipped. Shuffle creates and persists a new selection. The heart toggles an `Outfit` with a stable ID generated from sorted item IDs. Saved daily looks appear in the outfits list and contribute to Favorites.
 
 ### Build or edit an outfit
 
@@ -209,7 +209,7 @@ Session methods keep accounts separate: `startSession()` stores the account ID, 
 | Why also use SharedPreferences? | It holds small session and daily-look state. Relational account/wardrobe/outfit data belongs in SQLite. |
 | What do `final`, `abstract`, and `public` mean? | `final` prevents inheritance (or reassignment for a field); `abstract` means a base type needs a concrete subclass; `public` controls visibility outside the package. They answer different questions. `final` does not make an object immutable. |
 | How are schema upgrades handled? | `SQLiteOpenHelper` compares the stored DB version with `DATABASE_VERSION` and runs `onUpgrade`. Version 1-to-2 adds accounts/ownership and puts pre-account records under a temporary owner for the first account to claim. |
-| How is a daily look generated and favorited? | It chooses a dress or top/bottom combination, then available shoes and sometimes a bag from the active user's closet. Selected item IDs are persisted. The heart toggles a saved outfit with a `daily_` ID; the profile counts those separately. |
+| How is a daily look generated and favorited? | It chooses a dress or top/bottom combination, then adds each available shoe, accessory and bag from the active user's closet. Selected item IDs are persisted. The home card wraps every selected piece into rows; the heart toggles a saved outfit with a `daily_` ID and the profile counts those separately. |
 | Why store image paths instead of image bytes in SQLite? | Photos are larger binary files and are kept in app-private storage. The database stores each file's path and its clothing metadata. Deletion should also clean up the file. |
 
 

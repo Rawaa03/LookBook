@@ -122,12 +122,17 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
      void account(boolean sign) { open(sign?LoginActivity.class:SignUpActivity.class,null,false); }
      void home() { open(HomeActivity.class,null,true); }
      void closet() { open(ClosetActivity.class,null,true); }
+     void closet(String category) {
+        android.content.Intent intent=new android.content.Intent(this,ClosetActivity.class);
+        intent.putExtra(EXTRA_CLOSET_CATEGORY,category);
+        open(ClosetActivity.class,intent,true);
+     }
      void profile(){open(ProfileActivity.class,null,true);}
      void editProfile(){if(this instanceof EditProfileActivity)renderScreen();else open(EditProfileActivity.class,null,false);}
      void saved() { open(OutfitsActivity.class,null,true); }
      void itemDetail(WardrobeItem item){android.content.Intent i=new android.content.Intent(this,ItemDetailActivity.class);i.putExtra(EXTRA_ITEM_ID,item.id);startActivity(i);}
      void itemEdit(WardrobeItem item){android.content.Intent i=new android.content.Intent(this,ItemEditActivity.class);i.putExtra(EXTRA_ITEM_ID,item.id);startActivity(i);}
-     static final String EXTRA_ITEM_ID="lookbook.item_id",EXTRA_ITEM_IDS="lookbook.item_ids",EXTRA_OUTFIT_ID="lookbook.outfit_id",EXTRA_CUTOUT_PATH="lookbook.cutout_path",EXTRA_RESET_BUILDER="lookbook.reset_builder";
+     static final String EXTRA_ITEM_ID="lookbook.item_id",EXTRA_ITEM_IDS="lookbook.item_ids",EXTRA_OUTFIT_ID="lookbook.outfit_id",EXTRA_CUTOUT_PATH="lookbook.cutout_path",EXTRA_RESET_BUILDER="lookbook.reset_builder",EXTRA_CLOSET_CATEGORY="lookbook.closet_category";
      private void open(Class<?> target,android.content.Intent data,boolean tab){android.content.Intent i=data==null?new android.content.Intent(this,target):data;i.setClass(this,target);if(tab)i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);}
      void navigateBuilder(boolean reset){android.content.Intent i=new android.content.Intent(this,CreateOutfitActivity.class);if(reset)i.putExtra(EXTRA_RESET_BUILDER,true);else if(editingOutfit!=null)i.putExtra(EXTRA_OUTFIT_ID,editingOutfit.id);if(!chosen.isEmpty())i.putStringArrayListExtra(EXTRA_ITEM_IDS,new ArrayList<>(chosen));open(CreateOutfitActivity.class,i,false);}
      void startNewOutfit(){editingOutfit=null;chosen.clear();outfitDraftName="";navigateBuilder(true);}
@@ -187,7 +192,7 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         WardrobeItem accessory=random("Accessories");
         if(accessory!=null&&!a.contains(accessory))a.add(accessory);
         WardrobeItem bag=random("Bags");
-        if(accessory==null&&bag!=null&&!a.contains(bag)&&random.nextBoolean())a.add(bag);
+        if(bag!=null&&!a.contains(bag))a.add(bag);
         return a;
         }
     List<WardrobeItem> currentDailyLook(){
@@ -367,6 +372,9 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         piece(parent,i,width,true);
         }
     void piece(LinearLayout parent,WardrobeItem i,int width,boolean showCategory){
+        piece(parent,i,width,showCategory,false);
+        }
+    void piece(LinearLayout parent,WardrobeItem i,int width,boolean showCategory,boolean trimTransparentMargins){
         LinearLayout box=col();
         box.setGravity(17);
         LinearLayout.LayoutParams x=width==0
@@ -378,6 +386,7 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
             ImageView im=new ImageView(this);
             im.setScaleType(ImageView.ScaleType.FIT_CENTER);
             Bitmap bm=decodeItemBitmap(i.imagePath);
+            if(bm!=null&&trimTransparentMargins)bm=trimTransparentMargins(bm);
             if(bm!=null)im.setImageBitmap(bm);
             box.addView(im,new LinearLayout.LayoutParams(-1,0,1));
             }
@@ -392,6 +401,32 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
             box.addView(cat,p(-1,17));
         }
         }
+    private Bitmap trimTransparentMargins(Bitmap bitmap){
+        int width=bitmap.getWidth(),height=bitmap.getHeight();
+        if(!bitmap.hasAlpha())return bitmap;
+        int step=Math.max(1,Math.max(width,height)/500);
+        int[] row=new int[width];
+        int left=width,top=height,right=-1,bottom=-1;
+        for(int y=0;y<height;y+=step){
+            bitmap.getPixels(row,0,width,0,y,width,1);
+            for(int x=0;x<width;x+=step){
+                if((row[x]>>>24)>24){
+                    if(x<left)left=x;
+                    if(x>right)right=x;
+                    if(y<top)top=y;
+                    if(y>bottom)bottom=y;
+                }
+            }
+        }
+        if(right<left||bottom<top)return bitmap;
+        int padding=Math.max(2,Math.max(width,height)/35);
+        left=Math.max(0,left-padding);
+        top=Math.max(0,top-padding);
+        right=Math.min(width-1,right+padding);
+        bottom=Math.min(height-1,bottom+padding);
+        if(left==0&&top==0&&right==width-1&&bottom==height-1)return bitmap;
+        return Bitmap.createBitmap(bitmap,left,top,right-left+1,bottom-top+1);
+    }
     Bitmap decodeItemBitmap(String path){
         BitmapFactory.Options bounds=new BitmapFactory.Options();
         bounds.inJustDecodeBounds=true;
