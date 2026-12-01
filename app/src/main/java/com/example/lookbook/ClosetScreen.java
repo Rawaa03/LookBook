@@ -36,7 +36,7 @@ final class ClosetScreen {
         h.addView(add,host.p(110,38));
         add.setOnClickListener(v->host.addItemSource());
         LinearLayout b=host.body();
-        b.addView(host.overlayText("Hello, "+host.profileRepository.name()+" !",13,true),host.p(-1,25));
+        b.addView(host.overlayText("Hello, "+host.currentUser.name+" !",13,true),host.p(-1,25));
         LinearLayout search=host.row();
         search.setGravity(Gravity.CENTER_VERTICAL);
         search.setPadding(host.d(10),0,host.d(10),0);

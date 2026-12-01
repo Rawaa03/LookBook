@@ -27,17 +27,17 @@ final class ProfileEditScreen {
         change.setGravity(Gravity.CENTER);
         card.addView(change,host.p(-1,32));
 
-        EditText name=field(host,card,"Name",host.profileRepository.name());
-        EditText age=field(host,card,"Age",host.profileRepository.age());
+        EditText name=field(host,card,"Name",host.currentUser.name);
+        EditText age=field(host,card,"Age",host.currentUser.age);
         age.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        EditText bio=multiLineField(host,card,"Bio",host.profileRepository.bio());
+        EditText bio=multiLineField(host,card,"Bio",host.currentUser.bio);
         TextView emailLabel=host.text("Email (read-only)",14,host.rose,true);
         LinearLayout.LayoutParams emailLabelLp=host.p(-1,25);
         emailLabelLp.topMargin=host.d(7);
         card.addView(emailLabel,emailLabelLp);
         EditText email=new EditText(host);
         email.setSingleLine(true);
-        String savedEmail=host.profileRepository.email();
+        String savedEmail=host.currentUser.email;
         email.setText(savedEmail.isEmpty()?"Not set":savedEmail);
         email.setTextSize(14);
         email.setTextColor(host.muted);
@@ -45,11 +45,6 @@ final class ProfileEditScreen {
         email.setPadding(host.d(11),0,host.d(11),0);
         email.setBackground(host.stroke(0xFFF5E8EA,host.line,12));
         card.addView(email,host.p(-1,42));
-        TextView passwordNote=host.text("To reset your password, use Forgot password on the Login page.",11,host.muted,false);
-        LinearLayout.LayoutParams noteLp=host.p(-1,-2);
-        noteLp.topMargin=host.d(8);
-        card.addView(passwordNote,noteLp);
-
         avatar.setOnClickListener(v->changeProfilePhoto(host,name,age,bio));
         change.setOnClickListener(v->changeProfilePhoto(host,name,age,bio));
 
@@ -68,8 +63,9 @@ final class ProfileEditScreen {
         cancel.setOnClickListener(v->host.profile());
         save.setOnClickListener(v->{
             String value=name.getText().toString().trim();
-            if(value.isEmpty())value=host.profileRepository.name();
-            host.profileRepository.saveProfile(value,age.getText().toString().trim(),bio.getText().toString().trim());
+            if(value.isEmpty())value=host.currentUser.name;
+            host.userAccountRepository.updateProfile(host.currentUserId,value,age.getText().toString().trim(),bio.getText().toString().trim());
+            host.currentUser=host.userAccountRepository.loadAccount(host.currentUserId);
             host.profile();
             host.toast("Profile saved");
         });
@@ -112,7 +108,8 @@ final class ProfileEditScreen {
 
     private static void changeProfilePhoto(BaseLookBookActivity host,EditText name,EditText age,EditText bio){
         String current=name.getText().toString().trim();
-        if(!current.isEmpty())host.profileRepository.saveProfile(current,age.getText().toString().trim(),bio.getText().toString().trim());
+        if(!current.isEmpty())host.userAccountRepository.updateProfile(host.currentUserId,current,age.getText().toString().trim(),bio.getText().toString().trim());
+        host.currentUser=host.userAccountRepository.loadAccount(host.currentUserId);
         host.chooseProfilePhotoFromEdit();
     }
 }

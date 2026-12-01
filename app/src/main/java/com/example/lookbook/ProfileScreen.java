@@ -27,15 +27,15 @@ final class ProfileScreen {
         android.widget.FrameLayout avatar=ProfileAvatar.create(host,92);
         profile.addView(avatar,host.p(92,92));
         avatar.setOnClickListener(v->host.chooseProfilePhoto());
-        TextView name=host.text(host.profileRepository.name(),19,host.ink,true);
+        TextView name=host.text(host.currentUser.name,19,host.ink,true);
         name.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams np=host.p(-1,30);
         np.topMargin=host.d(4);
         profile.addView(name,np);
-        TextView style=host.text(host.profileRepository.bio(),12,host.muted,false);
+        TextView style=host.text(host.currentUser.bio,12,host.muted,false);
         style.setGravity(Gravity.CENTER);
         profile.addView(style,host.p(-1,22));
-        String email=host.profileRepository.email();
+        String email=host.currentUser.email;
         if(!email.isEmpty()){
             TextView readOnlyEmail=host.text(email,11,host.muted,false);
             readOnlyEmail.setGravity(Gravity.CENTER);
@@ -55,7 +55,7 @@ final class ProfileScreen {
         b.addView(stats,stp);
         stat(host,stats,String.valueOf(host.items.size()),"Items",R.drawable.ic_category_top);
         stat(host,stats,String.valueOf(host.outfits.size()),"Outfits",R.drawable.ic_nav_outfits);
-        stat(host,stats,"0","Favorites",R.drawable.ic_favorite);
+        stat(host,stats,String.valueOf(host.wardrobeRepository.countFavorites(host.outfits)),"Favorites",R.drawable.ic_favorite);
 
         LinearLayout settings=host.card();
         settings.setPadding(host.d(12),host.d(7),host.d(12),host.d(8));
@@ -69,9 +69,9 @@ final class ProfileScreen {
         addIcon(host,notify,R.drawable.ic_settings_notifications);
         notify.addView(host.text("Notifications",14,host.ink,true),new LinearLayout.LayoutParams(0,-1,1));
         Switch toggle=new Switch(host);
-        toggle.setChecked(host.profileRepository.notificationsEnabled());
+        toggle.setChecked(host.currentUser.notificationsEnabled);
         notify.addView(toggle);
-        toggle.setOnCheckedChangeListener((button,checked)->host.profileRepository.setNotificationsEnabled(checked));
+        toggle.setOnCheckedChangeListener((button,checked)->host.userAccountRepository.updateNotifications(host.currentUserId,checked));
         addSetting(host,settings,R.drawable.ic_settings_weather,"Weather location","Sfax, TN  ›",()->
                 new AlertDialog.Builder(host).setTitle("Weather location").setItems(new String[]{"Sfax, TN","Tunis, TN","Use current location"},(d,w)->host.toast("Location preference saved for this demo.")).show());
         addSetting(host,settings,R.drawable.ic_settings_goal,"Weekly outfit goal","7 outfits  ›",()->
@@ -82,7 +82,7 @@ final class ProfileScreen {
         lp.gravity=Gravity.CENTER_HORIZONTAL;
         lp.topMargin=host.d(12);
         b.addView(logout,lp);
-        logout.setOnClickListener(v->host.welcome());
+        logout.setOnClickListener(v->host.logout());
         host.nav("Me");
     }
 

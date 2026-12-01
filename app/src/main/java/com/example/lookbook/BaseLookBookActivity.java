@@ -14,7 +14,6 @@ import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import org.json.*;
 import java.io.*;
 import java.util.*;
 
@@ -29,7 +28,9 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
     ArrayList<Outfit> outfits=new ArrayList<>();
     ArrayList<WardrobeItem> dailyLook;
     Outfit editingOutfit;
-    ProfileRepository profileRepository;
+    UserAccountRepository userAccountRepository;
+    UserAccountRepository.Account currentUser;
+    long currentUserId=-1L;
     HashSet<String> chosen=new HashSet<>();
     Random random=new Random();
     LinearLayout root;
@@ -40,7 +41,7 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
     Uri photoUri;
     File photoFile;
     BackgroundRemovalProcessor backgroundRemoval;
-     WardrobeRepository repository;
+     WardrobeRepository wardrobeRepository;
     ActivityResultLauncher<Uri> camera;
     ActivityResultLauncher<String> itemGallery;
     ActivityResultLauncher<String> avatarGallery;
@@ -57,13 +58,16 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         pink=LookBookStyle.pink(this);
         paper=LookBookStyle.paper(this);
         line=LookBookStyle.line(this);
-        repository=new WardrobeRepository(this);
-        items.addAll(repository.loadItems());
-        outfits.addAll(repository.loadOutfits());
-        profileRepository=new ProfileRepository(this);
-        boolean addedSamples=repository.seedSampleItems(items);
-        boolean addedSampleOutfits=repository.seedSampleOutfits(outfits);
-        if(addedSamples||addedSampleOutfits)repository.save(items,outfits);
+        userAccountRepository=new UserAccountRepository(this);
+        wardrobeRepository=new WardrobeRepository(this);
+        wardrobeRepository.removeLegacySampleFiles();
+        loadActiveUser();
+        if(currentUser==null && !(this instanceof MainActivity)
+                && !(this instanceof LoginActivity) && !(this instanceof SignUpActivity)){
+            account(false);
+            finish();
+            return;
+        }
         backgroundRemoval=new BackgroundRemovalProcessor();
         camera=registerForActivityResult(new ActivityResultContracts.TakePicture(),ok->{
             if(ok)removeBackground();
@@ -76,7 +80,7 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         avatarGallery=registerForActivityResult(new ActivityResultContracts.GetContent(),uri->{
             if(uri==null)return;
             try{
-                File folder=new File(getFilesDir(),"profile");
+                File folder=new File(getFilesDir(),"profile/user_"+currentUserId);
                 if(!folder.exists())folder.mkdirs();
                 File avatar=new File(folder,"avatar.png");
                 try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(avatar)){
@@ -84,7 +88,7 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
                     byte[] buffer=new byte[8192];int count;
                     while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
                 }
-                profileRepository.saveAvatar(avatar.getAbsolutePath());
+                userAccountRepository.updateAvatar(currentUserId,avatar.getAbsolutePath());
                 if(returnToProfileEdit){
                     returnToProfileEdit=false;
                     editProfile();
@@ -96,6 +100,8 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
 
  @Override protected void onDestroy(){
         if(backgroundRemoval!=null)backgroundRemoval.close();
+        if(wardrobeRepository!=null)wardrobeRepository.close();
+        if(userAccountRepository!=null)userAccountRepository.close();
         super.onDestroy();
         }
 
@@ -109,7 +115,7 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         Button start=findViewById(R.id.btnGetStarted);
         TextView signIn=findViewById(R.id.tvSignIn);
         TextView create=findViewById(R.id.tvCreateAccount);
-        start.setOnClickListener(v->account(false));
+        start.setOnClickListener(v->{if(currentUser==null)account(false);else home();});
         signIn.setOnClickListener(v->account(true));
         create.setOnClickListener(v->account(false));
         }
@@ -125,26 +131,73 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
      private void open(Class<?> target,android.content.Intent data,boolean tab){android.content.Intent i=data==null?new android.content.Intent(this,target):data;i.setClass(this,target);if(tab)i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);}
      void navigateBuilder(boolean reset){android.content.Intent i=new android.content.Intent(this,CreateOutfitActivity.class);if(reset)i.putExtra(EXTRA_RESET_BUILDER,true);else if(editingOutfit!=null)i.putExtra(EXTRA_OUTFIT_ID,editingOutfit.id);if(!chosen.isEmpty())i.putStringArrayListExtra(EXTRA_ITEM_IDS,new ArrayList<>(chosen));open(CreateOutfitActivity.class,i,false);}
      void startNewOutfit(){editingOutfit=null;chosen.clear();outfitDraftName="";navigateBuilder(true);}
-     @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);items.clear();items.addAll(repository.loadItems());outfits.clear();outfits.addAll(repository.loadOutfits());renderScreen();}
+     @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);loadActiveUser();renderScreen();}
+
+    private void loadActiveUser(){
+        currentUserId=userAccountRepository.activeUserId();
+        currentUser=currentUserId>0?userAccountRepository.loadAccount(currentUserId):null;
+        if(currentUser==null){
+            currentUserId=-1L;
+            userAccountRepository.clearActiveUser();
+            items.clear();
+            outfits.clear();
+            return;
+        }
+        items.clear();
+        items.addAll(wardrobeRepository.loadItems(currentUserId));
+        outfits.clear();
+        outfits.addAll(wardrobeRepository.loadOutfits(currentUserId));
+    }
+
+    void startSession(long userId){
+        userAccountRepository.setActiveUserId(userId);
+        currentUserId=userId;
+        currentUser=userAccountRepository.loadAccount(userId);
+        wardrobeRepository.claimLegacyRows(userId);
+        wardrobeRepository.migrateLegacyPreferences(userId);
+        items.clear();
+        items.addAll(wardrobeRepository.loadItems(userId));
+        outfits.clear();
+        outfits.addAll(wardrobeRepository.loadOutfits(userId));
+    }
+
+    void logout(){
+        userAccountRepository.clearActiveUser();
+        currentUser=null;
+        currentUserId=-1L;
+        android.content.Intent intent=new android.content.Intent(this,MainActivity.class);
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK|android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+    }
 
  List<WardrobeItem> randomLook(){
         ArrayList<WardrobeItem> a=new ArrayList<>();
+        if(items.isEmpty())return a;
         WardrobeItem dress=random("Dresses");
-        if(dress!=null&&random.nextBoolean())a.add(dress);
+        WardrobeItem top=random("Tops");
+        WardrobeItem bottom=random("Bottoms");
+        if(dress!=null&&(random.nextBoolean()||(top==null&&bottom==null)))a.add(dress);
         else{
-            WardrobeItem t=random("Tops"),b=random("Bottoms");
-            a.add(t==null?new WardrobeItem("demo","Tops","Tops",null,"♡"):t);
-            a.add(b==null?new WardrobeItem("demo2","Bottoms","Bottoms",null,"✿"):b);
+            if(top!=null)a.add(top);
+            if(bottom!=null)a.add(bottom);
             }
+        if(a.isEmpty())a.add(items.get(random.nextInt(items.size())));
         WardrobeItem shoe=random("Shoes");
-        a.add(shoe==null?new WardrobeItem("demo3","Shoes","Shoes",null,"◇"):shoe);
+        if(shoe!=null&&!a.contains(shoe))a.add(shoe);
+        WardrobeItem accessory=random("Accessories");
+        if(accessory!=null&&!a.contains(accessory))a.add(accessory);
         WardrobeItem bag=random("Bags");
-        if(bag!=null&&random.nextBoolean())a.add(bag);
+        if(accessory==null&&bag!=null&&!a.contains(bag)&&random.nextBoolean())a.add(bag);
         return a;
         }
     List<WardrobeItem> currentDailyLook(){
+        if(items.isEmpty()){
+            dailyLook=new ArrayList<>();
+            getSharedPreferences("lookbook_session",MODE_PRIVATE).edit().remove(dailyLookKey()).apply();
+            return new ArrayList<>();
+        }
         if(dailyLook==null||dailyLook.isEmpty()){
-            java.util.Set<String> ids=getSharedPreferences("lookbook_session",MODE_PRIVATE).getStringSet("daily_look_ids",null);
+            java.util.Set<String> ids=getSharedPreferences("lookbook_session",MODE_PRIVATE).getStringSet(dailyLookKey(),null);
             if(ids!=null){dailyLook=new ArrayList<>();for(String id:ids){WardrobeItem item=find(id);if(item!=null)dailyLook.add(item);}}
             if(dailyLook==null||dailyLook.isEmpty())dailyLook=new ArrayList<>(randomLook());
             persistDailyLook();
@@ -152,7 +205,8 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         return new ArrayList<>(dailyLook);
         }
     void shuffleDailyLook(){dailyLook=new ArrayList<>(randomLook());persistDailyLook();}
-    private void persistDailyLook(){java.util.HashSet<String> ids=new java.util.HashSet<>();if(dailyLook!=null)for(WardrobeItem item:dailyLook)ids.add(item.id);getSharedPreferences("lookbook_session",MODE_PRIVATE).edit().putStringSet("daily_look_ids",ids).apply();}
+    private String dailyLookKey(){return "daily_look_ids_"+currentUserId;}
+    private void persistDailyLook(){java.util.HashSet<String> ids=new java.util.HashSet<>();if(dailyLook!=null)for(WardrobeItem item:dailyLook)ids.add(item.id);getSharedPreferences("lookbook_session",MODE_PRIVATE).edit().putStringSet(dailyLookKey(),ids).apply();}
     private String dailyOutfitId(List<WardrobeItem> look){
         ArrayList<String> ids=new ArrayList<>();
         for(WardrobeItem item:look)ids.add(item.id);
@@ -165,6 +219,7 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         return false;
         }
     void toggleDailyLookSaved(List<WardrobeItem> look){
+        if(look.isEmpty())return;
         String id=dailyOutfitId(look);
         for(Outfit outfit:new ArrayList<>(outfits))if(outfit.id.equals(id)){
             outfits.remove(outfit);
@@ -314,7 +369,9 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
     void piece(LinearLayout parent,WardrobeItem i,int width,boolean showCategory){
         LinearLayout box=col();
         box.setGravity(17);
-        LinearLayout.LayoutParams x=new LinearLayout.LayoutParams(d(width),-1);
+        LinearLayout.LayoutParams x=width==0
+                ?new LinearLayout.LayoutParams(0,-1,1f)
+                :new LinearLayout.LayoutParams(d(width),-1);
         x.setMargins(d(3),d(2),d(3),d(2));
         parent.addView(box,x);
         if(i.imagePath!=null){
@@ -325,7 +382,7 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
             box.addView(im,new LinearLayout.LayoutParams(-1,0,1));
             }
         else{
-            TextView icon=text(i.placeholderIcon==null?"✿":i.placeholderIcon,width>58?38:30,rose,true);
+            TextView icon=text(i.placeholderIcon==null?"✿":i.placeholderIcon,width==0||width>58?38:30,rose,true);
             icon.setGravity(17);
             box.addView(icon,new LinearLayout.LayoutParams(-1,0,1));
             }
@@ -538,8 +595,8 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
         }
 
- void save(){
-        repository.save(items,outfits);
+     void save(){
+        if(currentUserId>0)wardrobeRepository.save(currentUserId,items,outfits);
         }
 
 }

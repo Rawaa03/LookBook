@@ -1,116 +1,226 @@
 package com.example.lookbook;
 
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.util.ArrayList;
 
-/** Owns local persistence so screen code does not serialize app data. */
-public final class WardrobeRepository {
-    private static final String PREFS = "lookbook";
-    private final SharedPreferences preferences;
+/** Reads and writes the signed-in user's closet and outfits in SQLite. */
+public final class WardrobeRepository implements AutoCloseable {
+    private static final String LEGACY_PREFERENCES = "lookbook";
+    private static final String KEY_MIGRATED = "sqlite_migration_complete";
+
+    private final LookBookDatabase databaseHelper;
+    private final SharedPreferences legacyPreferences;
     private final Context context;
 
     public WardrobeRepository(Context context) {
-        this.context = context.getApplicationContext();
-        preferences = this.context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Context appContext = context.getApplicationContext();
+        this.context = appContext;
+        databaseHelper = new LookBookDatabase(appContext);
+        legacyPreferences = appContext.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE);
     }
 
-    /** Adds the supplied sample wardrobe once, preserving any items the user already saved. */
-    public boolean seedSampleItems(ArrayList<WardrobeItem> items) {
-        if (preferences.getBoolean("sample_clothes_seeded", false)) return false;
-        String[][] samples = {
-                {"sample_coat", "Tops", "Burgundy coat", "coat_burgundy.png"},
-                {"sample_blouse", "Tops", "Blue striped blouse", "top_striped.png"},
-                {"sample_pink_top", "Tops", "Pink draped top", "top_pink.png"},
-                {"sample_camel_top", "Tops", "Camel sleeveless top", "top_camel.png"},
-                {"sample_jeans_light", "Bottoms", "Light wash jeans", "jeans_light.png"},
-                {"sample_sweats", "Bottoms", "Gray lounge pants", "sweatpants_gray.png"},
-                {"sample_jeans_dark", "Bottoms", "Dark wide-leg jeans", "jeans_dark.png"},
-                {"sample_dress", "Dresses", "Black and ivory dress", "dress_colorblock.png"},
-                {"sample_sneakers", "Shoes", "White striped sneakers", "sneakers.png"},
-                {"sample_sandals", "Shoes", "Brown sandals", "sandals_brown.png"},
-                {"sample_bag_black", "Bags", "Black top-handle bag", "bag_black.png"},
-                {"sample_bag_brown", "Bags", "Brown mini bag", "bag_brown.png"},
-                {"sample_bag_beige", "Bags", "Beige handbag", "bag_beige.png"}
-        };
-        File folder = new File(context.getFilesDir(), "sample_clothes");
-        if (!folder.exists() && !folder.mkdirs()) return false;
-        for (String[] sample : samples) {
-            File image = new File(folder, sample[3]);
-            try {
-                if (!image.exists()) {
-                    try (InputStream input = context.getAssets().open("sample_clothes/" + sample[3]);
-                         FileOutputStream output = new FileOutputStream(image)) {
-                        byte[] buffer = new byte[8192];
-                        int count;
-                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                    }
-                }
-                items.add(new WardrobeItem(sample[0], sample[1], sample[2], image.getAbsolutePath(), null));
-            } catch (Exception ignored) { }
-        }
-        preferences.edit().putBoolean("sample_clothes_seeded", true).apply();
-        return true;
-    }
-
-    public ArrayList<WardrobeItem> loadItems() {
-        ArrayList<WardrobeItem> result = new ArrayList<>();
-        try {
-            JSONArray rows = new JSONArray(preferences.getString("items", "[]"));
-            for (int i = 0; i < rows.length(); i++) {
-                JSONObject row = rows.getJSONObject(i);
-                result.add(new WardrobeItem(row.getString("id"), row.getString("cat"), row.getString("name"), row.optString("path", null), null, row.optString("color", ""), row.optString("brand", "")));
+    public ArrayList<WardrobeItem> loadItems(long userId) {
+        ArrayList<WardrobeItem> items = new ArrayList<>();
+        SQLiteDatabase database = databaseHelper.getReadableDatabase();
+        try (Cursor cursor = database.query(LookBookDatabase.ITEMS,
+                new String[]{"id", "category", "name", "image_path", "placeholder_icon", "color", "brand"},
+                "owner_id = ?", new String[]{String.valueOf(userId)}, null, null,
+                "name COLLATE NOCASE ASC")) {
+            while (cursor.moveToNext()) {
+                items.add(new WardrobeItem(cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                        cursor.getString(3), cursor.getString(4), cursor.getString(5), cursor.getString(6)));
             }
-        } catch (Exception ignored) { }
-        return result;
+        }
+        return items;
     }
 
-    public ArrayList<Outfit> loadOutfits() {
-        ArrayList<Outfit> result = new ArrayList<>();
+    public ArrayList<Outfit> loadOutfits(long userId) {
+        ArrayList<Outfit> outfits = new ArrayList<>();
+        SQLiteDatabase database = databaseHelper.getReadableDatabase();
+        try (Cursor cursor = database.query(LookBookDatabase.OUTFITS,
+                new String[]{"id", "name", "style"}, "owner_id = ?",
+                new String[]{String.valueOf(userId)}, null, null, "name COLLATE NOCASE ASC")) {
+            while (cursor.moveToNext()) {
+                String outfitId = cursor.getString(0);
+                ArrayList<String> itemIds = new ArrayList<>();
+                try (Cursor items = database.query(LookBookDatabase.OUTFIT_ITEMS,
+                        new String[]{"item_id"}, "outfit_id = ?", new String[]{outfitId},
+                        null, null, "position ASC")) {
+                    while (items.moveToNext()) itemIds.add(items.getString(0));
+                }
+                outfits.add(new Outfit(outfitId, cursor.getString(1), cursor.getString(2), itemIds));
+            }
+        }
+        return outfits;
+    }
+
+    /** Replaces one user's records and relationships as a single atomic transaction. */
+    public void save(long userId, ArrayList<WardrobeItem> items, ArrayList<Outfit> outfits) {
+        SQLiteDatabase database = databaseHelper.getWritableDatabase();
+        Set<String> itemIds = new HashSet<>();
+        for (WardrobeItem item : items) itemIds.add(item.id);
+
+        database.beginTransaction();
         try {
-            JSONArray rows = new JSONArray(preferences.getString("outfits", "[]"));
+            String owner = String.valueOf(userId);
+            database.delete(LookBookDatabase.OUTFIT_ITEMS,
+                    "outfit_id IN (SELECT id FROM outfits WHERE owner_id = ?)", new String[]{owner});
+            database.delete(LookBookDatabase.OUTFITS, "owner_id = ?", new String[]{owner});
+            database.delete(LookBookDatabase.ITEMS, "owner_id = ?", new String[]{owner});
+
+            for (WardrobeItem item : items) {
+                ContentValues values = new ContentValues();
+                values.put("id", item.id);
+                values.put("owner_id", userId);
+                values.put("category", item.category);
+                values.put("name", item.name);
+                values.put("image_path", item.imagePath);
+                values.put("placeholder_icon", item.placeholderIcon);
+                values.put("color", item.color);
+                values.put("brand", item.brand);
+                database.insertOrThrow(LookBookDatabase.ITEMS, null, values);
+            }
+
+            for (Outfit outfit : outfits) {
+                ContentValues values = new ContentValues();
+                values.put("id", outfit.id);
+                values.put("owner_id", userId);
+                values.put("name", outfit.name);
+                values.put("style", outfit.style);
+                database.insertOrThrow(LookBookDatabase.OUTFITS, null, values);
+
+                for (int position = 0; position < outfit.itemIds.size(); position++) {
+                    String itemId = outfit.itemIds.get(position);
+                    if (!itemIds.contains(itemId)) continue;
+                    ContentValues relation = new ContentValues();
+                    relation.put("outfit_id", outfit.id);
+                    relation.put("item_id", itemId);
+                    relation.put("position", position);
+                    database.insertOrThrow(LookBookDatabase.OUTFIT_ITEMS, null, relation);
+                }
+            }
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /** Assigns pre-account local rows to the first account created after upgrading. */
+    public void claimLegacyRows(long userId) {
+        SQLiteDatabase database = databaseHelper.getWritableDatabase();
+        database.beginTransaction();
+        try {
+            ContentValues owner = new ContentValues();
+            owner.put("owner_id", userId);
+            String legacyId = String.valueOf(LookBookDatabase.LEGACY_USER_ID);
+            database.update(LookBookDatabase.ITEMS, owner, "owner_id = ?", new String[]{legacyId});
+            database.update(LookBookDatabase.OUTFITS, owner, "owner_id = ?", new String[]{legacyId});
+            database.delete(LookBookDatabase.USERS, "id = ?", new String[]{legacyId});
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /** Removes obsolete copies of the bundled sample images left by earlier builds. */
+    public void removeLegacySampleFiles() {
+        File directory = new File(context.getFilesDir(), "sample_clothes");
+        File[] oldFiles = directory.listFiles();
+        if (oldFiles == null) return;
+        for (File file : oldFiles) {
+            if (file.isFile()) file.delete();
+        }
+        directory.delete();
+    }
+
+    /** Imports old JSON records once, excluding the removed bundled sample wardrobe. */
+    public void migrateLegacyPreferences(long userId) {
+        if (legacyPreferences.getBoolean(KEY_MIGRATED, false)) return;
+
+        ArrayList<WardrobeItem> items = loadItems(userId);
+        ArrayList<Outfit> outfits = loadOutfits(userId);
+        mergeUniqueItems(items, readLegacyItems());
+        mergeLegacyOutfits(outfits, readLegacyOutfits());
+        if (!items.isEmpty() || !outfits.isEmpty()) save(userId, items, outfits);
+        legacyPreferences.edit().putBoolean(KEY_MIGRATED, true).apply();
+    }
+
+    public int countFavorites(ArrayList<Outfit> outfits) {
+        int count = 0;
+        for (Outfit outfit : outfits) if (isFavorite(outfit)) count++;
+        return count;
+    }
+
+    public static boolean isFavorite(Outfit outfit) {
+        return outfit.id.startsWith("daily_");
+    }
+
+    private ArrayList<WardrobeItem> readLegacyItems() {
+        ArrayList<WardrobeItem> items = new ArrayList<>();
+        try {
+            JSONArray rows = new JSONArray(legacyPreferences.getString("items", "[]"));
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.getJSONObject(i);
+                String id = row.getString("id");
+                if (id.startsWith("sample_")) continue;
+                items.add(new WardrobeItem(id, row.getString("cat"), row.getString("name"),
+                        row.optString("path", null), null, row.optString("color", ""), row.optString("brand", "")));
+            }
+        } catch (Exception ignored) {
+            // Ignore malformed legacy JSON and keep any valid rows already imported.
+        }
+        return items;
+    }
+
+    private ArrayList<Outfit> readLegacyOutfits() {
+        ArrayList<Outfit> outfits = new ArrayList<>();
+        try {
+            JSONArray rows = new JSONArray(legacyPreferences.getString("outfits", "[]"));
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.getJSONObject(i);
+                String id = row.getString("id");
+                if (id.contains("sample_")) continue;
                 ArrayList<String> ids = new ArrayList<>();
                 JSONArray values = row.getJSONArray("ids");
-                for (int j = 0; j < values.length(); j++) ids.add(values.getString(j));
-                result.add(new Outfit(row.getString("id"), row.getString("name"), row.optString("style", "Casual"), ids));
+                boolean containsSampleItem = false;
+                for (int j = 0; j < values.length(); j++) {
+                    String itemId = values.getString(j);
+                    if (itemId.startsWith("sample_")) containsSampleItem = true;
+                    ids.add(itemId);
+                }
+                if (!containsSampleItem) {
+                    outfits.add(new Outfit(id, row.getString("name"), row.optString("style", "Casual"), ids));
+                }
             }
-        } catch (Exception ignored) { }
-        return result;
+        } catch (Exception ignored) {
+            // Ignore malformed legacy JSON and keep any valid rows already imported.
+        }
+        return outfits;
     }
 
-    /** Adds example outfit cards once so the Outfits page is populated on first use. */
-    public boolean seedSampleOutfits(ArrayList<Outfit> outfits) {
-        if (preferences.getBoolean("sample_outfits_seeded", false)) return false;
-        outfits.add(new Outfit("sample_outfit_casual", "City stroll", "Casual", java.util.Arrays.asList("sample_coat", "sample_jeans_dark", "sample_bag_beige", "sample_sneakers")));
-        outfits.add(new Outfit("sample_outfit_fancy", "Soft tailoring", "Fancy", java.util.Arrays.asList("sample_blouse", "sample_jeans_light", "sample_bag_black", "sample_sandals")));
-        outfits.add(new Outfit("sample_outfit_summer", "Blush summer", "Summer", java.util.Arrays.asList("sample_dress", "sample_sandals", "sample_bag_brown")));
-        outfits.add(new Outfit("sample_outfit_sporty", "Weekend comfort", "Sporty", java.util.Arrays.asList("sample_pink_top", "sample_sweats", "sample_sneakers")));
-        preferences.edit().putBoolean("sample_outfits_seeded", true).apply();
-        return true;
+    private void mergeUniqueItems(ArrayList<WardrobeItem> destination, ArrayList<WardrobeItem> additions) {
+        Set<String> knownIds = new HashSet<>();
+        for (WardrobeItem item : destination) knownIds.add(item.id);
+        for (WardrobeItem item : additions) if (knownIds.add(item.id)) destination.add(item);
     }
 
-    public void save(ArrayList<WardrobeItem> items, ArrayList<Outfit> outfits) {
-        try {
-            JSONArray itemRows = new JSONArray();
-            for (WardrobeItem item : items) {
-                JSONObject row = new JSONObject();
-                row.put("id", item.id); row.put("cat", item.category); row.put("name", item.name); row.put("path", item.imagePath); row.put("color", item.color); row.put("brand", item.brand);
-                itemRows.put(row);
-            }
-            JSONArray outfitRows = new JSONArray();
-            for (Outfit outfit : outfits) {
-                JSONObject row = new JSONObject(); row.put("id", outfit.id); row.put("name", outfit.name); row.put("style", outfit.style);
-                JSONArray ids = new JSONArray(); for (String id : outfit.itemIds) ids.put(id);
-                row.put("ids", ids); outfitRows.put(row);
-            }
-            preferences.edit().putString("items", itemRows.toString()).putString("outfits", outfitRows.toString()).apply();
-        } catch (Exception ignored) { }
+    private void mergeLegacyOutfits(ArrayList<Outfit> destination, ArrayList<Outfit> additions) {
+        Set<String> knownIds = new HashSet<>();
+        for (Outfit outfit : destination) knownIds.add(outfit.id);
+        for (Outfit outfit : additions) if (knownIds.add(outfit.id)) destination.add(outfit);
+    }
+
+    @Override
+    public void close() {
+        databaseHelper.close();
     }
 }

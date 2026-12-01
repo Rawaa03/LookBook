@@ -19,7 +19,7 @@ final class ProfileAvatar {
         circle.setClipToOutline(true);
         FrameLayout.LayoutParams circleLp=new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER);
         wrapper.addView(circle,circleLp);
-        String path=host.profileRepository.avatarPath();
+        String path=host.currentUser.avatarPath;
         Bitmap bitmap=path==null?null:BitmapFactory.decodeFile(path);
         if(bitmap!=null){
             ImageView photo=new ImageView(host);
@@ -27,8 +27,8 @@ final class ProfileAvatar {
             photo.setImageBitmap(bitmap);
             circle.addView(photo,new FrameLayout.LayoutParams(-1,-1));
         }else{
-            String name=host.profileRepository.name();
-            String initial=name==null||name.trim().isEmpty()?"Y":name.trim().substring(0,1).toUpperCase(java.util.Locale.ROOT);
+            String name=host.currentUser.name;
+            String initial=name==null||name.trim().isEmpty()?"S":name.trim().substring(0,1).toUpperCase(java.util.Locale.ROOT);
             TextView letter=host.text(initial,36,host.rose,true);
             letter.setGravity(Gravity.CENTER);
             circle.addView(letter,new FrameLayout.LayoutParams(-1,-1));

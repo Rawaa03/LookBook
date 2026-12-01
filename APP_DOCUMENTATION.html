@@ -1,218 +1,144 @@
-<!doctype html><html><head><meta charset="utf-8"><title>LookBook App - Complete Code Guide</title>
-<style>
-@page { size:A4; margin:18mm 16mm 18mm; }
-* { box-sizing:border-box; }
-body { font-family:"Arial",sans-serif; font-size:10pt; line-height:1.45; color:#3d3035; }
-h1 { color:#744456; font-size:24pt; margin:0 0 18pt; padding-bottom:9pt; border-bottom:2pt solid #c4909e; }
-h2 { color:#744456; font-size:16pt; margin:22pt 0 8pt; page-break-after:avoid; }
-h3 { color:#92566a; font-size:12pt; margin:14pt 0 6pt; page-break-after:avoid; }
-p { margin:0 0 7pt; }
-ul { margin:2pt 0 10pt; padding-left:18pt; }
-li { margin-bottom:4pt; }
-table { width:100%; border-collapse:collapse; margin:6pt 0 12pt; font-size:9pt; page-break-inside:auto; }
-thead { display:table-header-group; }
-tr { page-break-inside:avoid; }
-th { color:#573747; background:#f6e8ec; text-align:left; }
-th,td { border:0.5pt solid #e5cfd7; padding:5pt 6pt; vertical-align:top; }
-strong { color:#624251; }
-</style></head><body><h1>LookBook Android App - Complete Code Guide</h1>
-<p>This guide documents the current project at C:\Users\HUAWEI\AndroidStudioProjects\LookBook. It explains how the app is organized, how screens navigate with Intents, how data is stored, and what each Java and resource file is for.</p>
-<h2>1. App overview</h2>
-<p>LookBook is a native Android fashion closet prototype. Users browse sample clothing, add a closet piece with the camera or gallery, remove photo backgrounds on-device, edit clothing details, assemble outfits from categories, save generated looks, and edit a local profile.</p>
-<p>The design uses the supplied bedroom photograph as a shared backdrop, rose and cream cards, dark text on cards, light text over the photo, custom vector icons, and the Jua font. Try-on is intentionally not included.</p>
-<p>Each major interface is an Android Activity with a matching XML layout in res/layout. BaseLookBookActivity handles shared setup and navigation. Existing *Screen.java renderers fill the screenRoot XML container with controls and repeated data-driven cards. The welcome screen is fully declared in activity_main.xml.</p>
-<h2>2. Project structure and screen map</h2>
-<p>Main Java source package: app/src/main/java/com/example/lookbook/ (package com.example.lookbook).</p>
+<!doctype html><html><head><meta charset="utf-8"><title>LookBook Code Guide</title><style>body{font:15px/1.58 Arial,sans-serif;color:#302b2d;max-width:950px;margin:42px auto;padding:0 26px}h1,h2,h3{color:#8f5268;line-height:1.25}h1{text-align:center;font-size:2.2em;margin:1.4em 0}h2{margin-top:2em;border-bottom:1px solid #ead4dc;padding-bottom:.3em}h3{margin-top:1.3em;color:#a7677e}code{background:#f8eff2;padding:1px 4px;border-radius:3px;font-family:Consolas,monospace;font-size:.92em}li{margin:.3em 0}table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.9em;table-layout:fixed}th{background:#92596e;color:white;text-align:left}td,th{border:1px solid #e3cbd4;padding:7px;vertical-align:top;overflow-wrap:anywhere}p{margin:.6em 0}@media print{body{max-width:none;margin:0}h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
+<h1>LookBook: Code and Architecture Guide</h1>
+<p><b>Purpose:</b> a study guide for understanding the complete Android project, its screens, local storage, image flow, dependencies, and build files. <b>Package:</b> <font name="Courier" color="#80475d">com.example.lookbook</font> <b>Language:</b> Java 11 <b>App module:</b> <font name="Courier" color="#80475d">app</font></p>
+<h2>1. What the app does</h2>
+<p>LookBook is an offline fashion closet app. A user can browse clothing, add a photo from the camera or gallery, remove its background on-device, edit item details, assemble and save outfits, save a generated daily look as a favorite, and update a local profile. Screen transitions use explicit Android Intents. The visual style uses the supplied room background, rose/cream cards, custom vector icons, and the Jua typeface.</p>
+<p>Accounts are stored locally in SQLite and verified on this device; there is no web server or cloud authentication. Each account has its own closet, outfits, profile, and preferences. Password recovery is not offered because a local-only app has no trusted way to verify ownership of an account. Try-on is not implemented.</p>
+<h2>2. Architecture at a glance</h2>
+<p>The app has four practical layers:</p>
+<p>1. <b>Activities</b> are Android lifecycle components. Each major screen is a separate Activity declared in <font name="Courier" color="#80475d">AndroidManifest.xml</font>. 2. <b>Screen renderers</b> create that screen's controls and cards. Each Activity loads its corresponding XML shell and delegates to a <font name="Courier" color="#80475d">*Screen</font> class. 3. <b>Models and repositories</b> describe users, clothing and outfits, and provide account-scoped SQLite reads and writes. 4. <b>Resources and assets</b> supply XML layout roots, backgrounds, colors, font, icons, app name, theme, and provider rules.</p>
+<p><font name="Courier" color="#80475d">BaseLookBookActivity</font> holds common screen setup, navigation, shared state, and reusable view-building helpers. <font name="Courier" color="#80475d">LookBookDatabase</font> defines the database schema, while <font name="Courier" color="#80475d">WardrobeRepository</font> is the database access layer. UI classes do not write SQL directly.</p>
+<h3>Java class modifiers used here</h3>
+<p><font name="Courier" color="#80475d">abstract</font> marks a base class such as <font name="Courier" color="#80475d">BaseLookBookActivity</font> that is meant to be extended, not instantiated directly. <font name="Courier" color="#80475d">final</font> marks classes such as screen renderers and repositories that are not intended to have subclasses. <font name="Courier" color="#80475d">public</font> makes a class available outside this package; an unmodified class is package-private and remains an implementation detail of <font name="Courier" color="#80475d">com.example.lookbook</font>. The modifiers answer different questions: inheritance and access.</p>
+<h2>3. Screen map</h2>
 <table>
-<thead><tr>
-<th>Activity class</th>
-<th>Layout XML</th>
-<th>Purpose</th>
-</tr></thead><tbody>
-<tr>
-<td>MainActivity</td>
-<td>activity_main.xml</td>
-<td>Welcome/launcher</td>
-</tr>
-<tr>
-<td>LoginActivity</td>
-<td>activity_login.xml</td>
-<td>Login</td>
-</tr>
-<tr>
-<td>SignUpActivity</td>
-<td>activity_signup.xml</td>
-<td>Account creation</td>
-</tr>
-<tr>
-<td>HomeActivity</td>
-<td>activity_home.xml</td>
-<td>Daily generated look and category shortcuts</td>
-</tr>
-<tr>
-<td>ClosetActivity</td>
-<td>activity_closet.xml</td>
-<td>Search, category filters, clothing grid</td>
-</tr>
-<tr>
-<td>AddItemActivity</td>
-<td>activity_add_item.xml</td>
-<td>Camera/gallery source dialog</td>
-</tr>
-<tr>
-<td>CaptureReviewActivity</td>
-<td>activity_capture_review.xml</td>
-<td>Cutout preview and item form</td>
-</tr>
-<tr>
-<td>ItemDetailActivity</td>
-<td>activity_item_detail.xml</td>
-<td>Item preview, modify, delete</td>
-</tr>
-<tr>
-<td>ItemEditActivity</td>
-<td>activity_item_edit.xml</td>
-<td>Edit item details</td>
-</tr>
-<tr>
-<td>CreateOutfitActivity</td>
-<td>activity_create_outfit.xml</td>
-<td>Select pieces and save an outfit</td>
-</tr>
-<tr>
-<td>OutfitDetailActivity</td>
-<td>activity_outfit_detail.xml</td>
-<td>Show all outfit pieces</td>
-</tr>
-<tr>
-<td>OutfitsActivity</td>
-<td>activity_outfits.xml</td>
-<td>Saved outfit library</td>
-</tr>
-<tr>
-<td>ProfileActivity</td>
-<td>activity_profile.xml</td>
-<td>Profile and preferences</td>
-</tr>
-<tr>
-<td>EditProfileActivity</td>
-<td>activity_edit_profile.xml</td>
-<td>Edit local profile</td>
-</tr>
-</tbody></table>
-<p>Each activity_*.xml screen layout (except activity_main.xml) declares a FrameLayout pageRoot, the shared background ImageView, and the vertical screenRoot container. The renderer adds the view hierarchy to that container. This keeps the existing appearance and puts each screen&#39;s root structure in its own XML.</p>
-<p>Models, repositories, image processors, and reusable view helpers are plain Java classes and do not need an Activity or screen layout. The white-window overlay on a blue circle in Android Studio is the IDE&#39;s Activity icon, not an app view.</p>
-<h2>3. Intents and navigation</h2>
-<h3>Explicit Intents</h3>
-<p>An explicit Intent names an Activity class in this application. BaseLookBookActivity routes between screens with startActivity. For example, tapping a closet item creates an Intent targeting ItemDetailActivity and puts the item ID in an extra named lookbook.item_id. ItemDetailActivity reads that extra, looks up the matching WardrobeItem, and renders the detail view.</p>
-<p>The same pattern opens login, sign-up, home, closet, outfit builder, saved outfits, profile, item edit, and outfit detail. Outfit detail receives a list of item IDs. The builder receives an outfit ID when editing, selected IDs when continuing a draft, and a reset flag when starting fresh. IDs are passed instead of bitmaps or whole objects so Intent payloads stay small.</p>
-<p>Bottom-tab destinations use FLAG_ACTIVITY_CLEAR_TOP and FLAG_ACTIVITY_SINGLE_TOP. This reuses a destination already in the task where possible. BaseLookBookActivity.onNewIntent reloads saved closet/outfit records and redraws the destination. Detail/edit navigation uses normal Activity back-stack behavior.</p>
-<h3>Camera and gallery handoffs</h3>
-<p>Camera/gallery are external Android components, so the app delegates to them through ActivityResultContracts.TakePicture and GetContent. Those modern AndroidX launchers wrap the Intent handoff and deliver typed results. The camera receives a FileProvider URI under app-private storage. The gallery returns a content URI. Both result paths call the same background-removal method.</p>
-<h3>Lifecycle</h3>
-<p>BaseLookBookActivity.onCreate initializes theme colors, repositories, sample data and image-result launchers, then calls the subclass&#39;s renderScreen method. The specific Activity chooses an XML resource and screen renderer. onNewIntent refreshes reused tab screens. onDestroy closes the ML Kit segmenter.</p>
-<h2>4. Java files: shared Activity and screen Activities</h2>
-<ul>
-<li>BaseLookBookActivity.java: shared superclass for every app Activity. It loads closet/outfit/profile state, seeds sample data once, registers camera/gallery launchers, applies system-bar insets, and dispatches renderScreen. It contains Intent routes/extras; methods to save daily looks; photo capture, gallery, background-removal, and profile-photo flows; plus common layout/style helpers. Helpers include base, body, top, nav, row, col, card, text, field, button, chip, shape, stroke, p, and d. Item helpers include itemCell, piece, tile, and decodeItemBitmap.</li>
-<li>MainActivity.java: welcome/launcher Activity. Overrides pageLayout and renderScreen to display the welcome XML.</li>
-<li>HomeActivity.java: uses activity_home.xml and renders HomeScreen.</li>
-<li>ClosetActivity.java: uses activity_closet.xml and renders ClosetScreen.</li>
-<li>AddItemActivity.java: uses its own page shell and opens the add-photo-source dialog.</li>
-<li>CaptureReviewActivity.java: receives the PNG path in an Intent extra, loads the cutout, and renders the item review UI.</li>
-<li>ItemDetailActivity.java: receives an item ID, resolves the WardrobeItem, and renders ItemDetailScreen.</li>
-<li>ItemEditActivity.java: resolves the incoming item ID and renders ItemEditScreen.</li>
-<li>CreateOutfitActivity.java: reads reset, outfit ID, and selected item IDs from extras. draftLoaded prevents selection rerenders from clearing the in-progress builder. onNewIntent resets that flag when a new builder request arrives.</li>
-<li>OutfitDetailActivity.java: resolves item IDs from extras and displays the outfit.</li>
-<li>OutfitsActivity.java: renders the saved-outfit library.</li>
-<li>ProfileActivity.java: renders the Me page.</li>
-<li>EditProfileActivity.java: renders the profile editor.</li>
-<li>LoginActivity.java and SignUpActivity.java: use AccountScreen in login and sign-up mode.</li>
-</ul>
-<p>The Activity classes are intentionally small. Shared setup lives in BaseLookBookActivity; each Activity chooses its XML and delegates detailed UI construction to its renderer.</p>
-<h2>5. Java files: screen renderers</h2>
-<ul>
-<li>AccountScreen.java: creates login/sign-up input cards, validates required fields, saves demo registration identity, switches account Activities, and displays the forgot-password placeholder.</li>
-<li>HomeScreen.java: daily outfit card, shuffle, heart, category tiles, and home navigation. The heart toggles between solid and outline vectors. Clothing previews omit labels.</li>
-<li>ClosetScreen.java: closet header, add control, search field, filter chips, item count/grid. matches applies text search; tapping a piece opens item details.</li>
-<li>CaptureReviewScreen.java: shows the background-removed bitmap and collects name/category/color/brand. Category chips update pendingCat; save stores a transparent PNG and WardrobeItem.</li>
-<li>ItemDetailScreen.java: item image/metadata plus modify and confirmed delete actions.</li>
-<li>ItemEditScreen.java: edits name/category/color/brand and persists updates.</li>
-<li>OutfitBuilderScreen.java: category chips, available closet grid, selected preview, outfit name/style and save. chosen stores IDs while the screen redraws.</li>
-<li>OutfitDetailScreen.java: shows each piece horizontally without captions, with a route to start another outfit.</li>
-<li>SavedOutfitsScreen.java: search/style filters and outfit cards with modify/delete controls. itemsFor maps stored IDs back to closet items.</li>
-<li>ProfileScreen.java: Me card, avatar, statistics and preference rows. stat/addIcon/addSetting build reusable rows/cards.</li>
-<li>ProfileEditScreen.java: name, age and editable bio; email is read-only, and no password input is provided.</li>
-</ul>
-<h2>6. Data, models, and processing Java files</h2>
-<ul>
-<li>WardrobeItem.java: a closet item: stable ID, category, name, color, brand, local image path and optional placeholder glyph.</li>
-<li>Outfit.java: saved look: ID, name, style and copied list of item IDs.</li>
-<li>WardrobeRepository.java: JSON serialization/deserialization in SharedPreferences. Loads items/outfits, saves both collections, copies 13 bundled sample images into app-private storage once, and seeds four demo outfits once.</li>
-<li>ProfileRepository.java: separate SharedPreferences file storing name, age, email, bio, avatar path and notification setting.</li>
-<li>ProfileAvatar.java: reusable circular avatar using a saved photo or initials fallback, with edit badge.</li>
-<li>LookBookStyle.java: shared palette, Jua text/buttons, rounded/outlined surfaces, and dp conversion.</li>
-<li>BackgroundRemovalProcessor.java: ML Kit Subject Segmentation wrapper. process creates InputImage from a URI, returns the foreground bitmap or failure callback; close releases the segmenter.</li>
-</ul>
-<h2>7. Main user flows</h2>
-<h3>Add clothing</h3>
-<p>Closet starts AddItemActivity with an explicit Intent. The user chooses camera or gallery. The camera writes to a FileProvider URI; gallery supplies an image URI. BaseLookBookActivity passes either URI to BackgroundRemovalProcessor. The result is saved temporarily as PNG and CaptureReviewActivity receives its path in an explicit Intent. The review form accepts name, category, color and brand. Save stores the final transparent PNG in app-private storage, creates a WardrobeItem, and persists the collection.</p>
-<h3>Build and save an outfit</h3>
-<p>randomLook selects a dress or top/bottom pair, then shoes and optionally a bag. currentDailyLook loads the last selection from local session preferences or generates one. shuffleDailyLook generates and persists another. The heart gives a combination a stable ID from sorted item IDs; toggling it adds/removes an Outfit record, which appears on the Outfits screen.</p>
-<p>In CreateOutfitActivity, category chips filter the available closet pieces. Selection toggles item IDs in chosen. Save stores selected IDs, title and style. Editing starts the same Activity with the saved outfit ID and preselects its closet pieces.</p>
-<h3>Profile</h3>
-<p>ProfileRepository stores local name/age/email/bio/avatar. The profile-photo picker copies the chosen image into app-private storage. Name, age and bio can be edited; email is read-only. There is no backend authentication or password reset service, so those parts are prototype UI.</p>
-<h2>8. XML and resource files</h2>
-<h3>Layouts</h3>
-<ul>
-<li>activity_main.xml: welcome background, logo, Get Started, login and signup controls.</li>
-<li>activity_home.xml, activity_closet.xml, activity_add_item.xml, activity_capture_review.xml, activity_item_detail.xml, activity_item_edit.xml, activity_create_outfit.xml, activity_outfit_detail.xml, activity_outfits.xml, activity_profile.xml, activity_edit_profile.xml, activity_login.xml, activity_signup.xml: per-Activity XML shell with pageRoot, the common bedroom background, and screenRoot for renderer-created controls.</li>
-</ul>
-<h3>Drawables and values</h3>
-<ul>
-<li>drawable-nodpi/lookbook_background.png: common bedroom background.</li>
-<li>bg_button.xml, bg_input.xml: rounded button and input surfaces.</li>
-<li>ic_favorite.xml and ic_favorite_outline.xml: active and inactive heart.</li>
-<li>ic_camera.xml, ic_gallery.xml, ic_search.xml, ic_edit.xml: photo/search/edit actions.</li>
-<li>ic_category_top.xml, ic_category_bottom.xml, ic_category_shoe.xml, ic_category_bag.xml: category symbols.</li>
-<li>ic_nav_home.xml, ic_nav_closet.xml, ic_nav_create.xml, ic_nav_outfits.xml, ic_nav_me.xml: navigation.</li>
-<li>ic_settings_goal.xml, ic_settings_notifications.xml, ic_settings_weather.xml: preference icons.</li>
-<li>ic_launcher_background.xml, drawable-v24/ic_launcher_foreground.xml, mipmap density icon files: app launcher graphics.</li>
-<li>values/colors.xml: LookBook palette including lb_ink, lb_muted, lb_rose, lb_pink, lb_paper and lb_line.</li>
-<li>values/strings.xml: app label and common copy; some renderer text remains inline.</li>
-<li>values/themes.xml and values-night/themes.xml: Material 3 DayNight no-action-bar theme and system bar appearance.</li>
-<li>xml/file_paths.xml: restricts FileProvider URI sharing to the camera capture location.</li>
-<li>xml/backup_rules.xml and xml/data_extraction_rules.xml: Android backup behavior.</li>
-<li>font/jua_regular.ttf and assets/licenses/Jua-OFL.txt: bundled typeface and license.</li>
-<li>assets/sample_clothes/*.png: thirteen transparent samples (coat, tops, bottoms, dress, shoes, bags).</li>
-<li>keepRules/rules.keep: reserved code-shrinker rules file.</li>
-</ul>
-<h2>9. Build files, dependencies, and tools</h2>
-<ul>
-<li>AndroidManifest.xml: declares launcher and private Activities, FileProvider, and ML Kit segmentation model metadata. Only MainActivity is exported and contains MAIN/LAUNCHER.</li>
-<li>app/build.gradle: namespace/app ID, SDK versions, Java 11 compatibility, app version, and dependencies.</li>
-<li>root build.gradle: Android plugin declaration.</li>
-<li>settings.gradle: repositories and app module inclusion.</li>
-<li>gradle/libs.versions.toml: version catalog for AGP, AndroidX Activity/AppCompat, Material, ConstraintLayout, JUnit and Espresso.</li>
-<li>gradle/wrapper/gradle-wrapper.properties and gradle-wrapper.jar, gradlew and gradlew.bat: pinned Gradle distribution and launchers.</li>
-<li>gradle/gradle-daemon-jvm.properties: selected daemon JDK. gradle.properties: JVM memory/encoding/configuration cache.</li>
-<li>local.properties: machine-local Android SDK path; normally not shared.</li>
-<li>.gitignore: ignores local/generated files. .idea, .gradle and build folders are generated IDE/build state.</li>
-<li>app/src/test/.../ExampleUnitTest.java and app/src/androidTest/.../ExampleInstrumentedTest.java: Android Studio starter examples, not comprehensive app tests.</li>
-</ul>
-<p>Tools/libraries: Android Studio; Android SDK Build Tools; Java 11 source/target compatibility; AndroidX AppCompat and Activity Result API; Material 3 theme and Android platform Views; Google ML Kit Subject Segmentation dependency (play-services-mlkit-subject-segmentation 16.0.0-beta1); SharedPreferences and org.json; FileProvider; custom vector XML; bundled Jua font. No server/backend/database service, icon pack, online authentication, or try-on library is connected.</p>
-<h2>10. Build and verification</h2>
-<p>Open C:\Users\HUAWEI\AndroidStudioProjects\LookBook in Android Studio, sync Gradle, select a device and run the app configuration. Build &gt; Make Project compiles changed app code/resources; Build &gt; Rebuild Project makes a fresh build. Install Android API 37 if Studio requests it. Minimum supported API is 24.</p>
-<p>For this update, the Java syntax parser passed and Android aapt2 compiled the resource XML. A full Gradle assembleDebug could not run in this execution sandbox because Gradle failed to connect to its local daemon over loopback. Therefore an APK build is not claimed as verified here. Use Make Project in Android Studio to confirm integration on the local project.</p>
-<h2>11. Course concepts</h2>
-<ul>
-<li>Activity: a UI component declared in the manifest. LookBook uses separate Activities for its principal screens.</li>
-<li>XML layout: the Activity&#39;s visual root resource loaded through R.layout and setContentView.</li>
-<li>Explicit Intent: specifies the destination Activity class, as used for app navigation.</li>
-<li>Extras: key/value data sent with the Intent, usually IDs so the destination can load persisted data.</li>
-<li>Implicit/system handoff: camera/gallery request handled by Android&#39;s installed component.</li>
-<li>Manifest: declares the Activities, launcher, provider, and dependencies.</li>
-<li>Activity Result API: receives the external Activity result in a lifecycle-aware callback.</li>
-<li>R class: generated resource identifiers for layouts, views, drawables, colors, fonts and strings.</li>
-<li>Activity lifecycle: onCreate initializes, onNewIntent refreshes a reused page, onDestroy releases ML resources.</li>
-</ul>
+<tr><th>Activity</th><th>Layout resource</th><th>Renderer or role</th></tr>
+<tr><td><font name="Courier" color="#80475d">MainActivity</font></td><td><font name="Courier" color="#80475d">activity_main.xml</font></td><td>Welcome screen and entry point</td></tr>
+<tr><td><font name="Courier" color="#80475d">LoginActivity</font></td><td><font name="Courier" color="#80475d">activity_login.xml</font></td><td><font name="Courier" color="#80475d">AccountScreen</font> in login mode</td></tr>
+<tr><td><font name="Courier" color="#80475d">SignUpActivity</font></td><td><font name="Courier" color="#80475d">activity_signup.xml</font></td><td><font name="Courier" color="#80475d">AccountScreen</font> in sign-up mode</td></tr>
+<tr><td><font name="Courier" color="#80475d">HomeActivity</font></td><td><font name="Courier" color="#80475d">activity_home.xml</font></td><td><font name="Courier" color="#80475d">HomeScreen</font>: generated daily look, heart, shuffle, category shortcuts</td></tr>
+<tr><td><font name="Courier" color="#80475d">ClosetActivity</font></td><td><font name="Courier" color="#80475d">activity_closet.xml</font></td><td><font name="Courier" color="#80475d">ClosetScreen</font>: item search, category filters and grid</td></tr>
+<tr><td><font name="Courier" color="#80475d">AddItemActivity</font></td><td><font name="Courier" color="#80475d">activity_add_item.xml</font></td><td>Camera/gallery source dialog</td></tr>
+<tr><td><font name="Courier" color="#80475d">CaptureReviewActivity</font></td><td><font name="Courier" color="#80475d">activity_capture_review.xml</font></td><td><font name="Courier" color="#80475d">CaptureReviewScreen</font>: review photo and enter item fields</td></tr>
+<tr><td><font name="Courier" color="#80475d">ItemDetailActivity</font></td><td><font name="Courier" color="#80475d">activity_item_detail.xml</font></td><td><font name="Courier" color="#80475d">ItemDetailScreen</font>: view one closet item</td></tr>
+<tr><td><font name="Courier" color="#80475d">ItemEditActivity</font></td><td><font name="Courier" color="#80475d">activity_item_edit.xml</font></td><td><font name="Courier" color="#80475d">ItemEditScreen</font>: change item fields</td></tr>
+<tr><td><font name="Courier" color="#80475d">CreateOutfitActivity</font></td><td><font name="Courier" color="#80475d">activity_create_outfit.xml</font></td><td><font name="Courier" color="#80475d">OutfitBuilderScreen</font>: choose items, name/style and save</td></tr>
+<tr><td><font name="Courier" color="#80475d">OutfitDetailActivity</font></td><td><font name="Courier" color="#80475d">activity_outfit_detail.xml</font></td><td><font name="Courier" color="#80475d">OutfitDetailScreen</font>: show outfit pieces</td></tr>
+<tr><td><font name="Courier" color="#80475d">OutfitsActivity</font></td><td><font name="Courier" color="#80475d">activity_outfits.xml</font></td><td><font name="Courier" color="#80475d">SavedOutfitsScreen</font>: browse, edit and delete saved outfits</td></tr>
+<tr><td><font name="Courier" color="#80475d">ProfileActivity</font></td><td><font name="Courier" color="#80475d">activity_profile.xml</font></td><td><font name="Courier" color="#80475d">ProfileScreen</font>: Me page, statistics, preferences</td></tr>
+<tr><td><font name="Courier" color="#80475d">EditProfileActivity</font></td><td><font name="Courier" color="#80475d">activity_edit_profile.xml</font></td><td><font name="Courier" color="#80475d">ProfileEditScreen</font>: edit name, age and bio</td></tr>
+</table>
+<p>The non-welcome layouts are shared page shells: a <font name="Courier" color="#80475d">FrameLayout</font> holds the background and a content container. The renderer builds the interactive controls inside that container. The welcome screen has its own fully specified content layout. Repositories, models, image processors and reusable view helpers are ordinary Java classes, so they do not each need an XML layout.</p>
+<h2>4. Navigation with Intents</h2>
+<p>App navigation uses <b>explicit Intents</b>, which identify a destination Activity class. <font name="Courier" color="#80475d">BaseLookBookActivity.open(...)</font> centralizes common destinations. Detail pages receive stable IDs in Intent extras, then load the current record from the repository. This avoids passing large image bitmaps between Activities.</p>
+<p>The shared extra names are <font name="Courier" color="#80475d">lookbook.item_id</font>, <font name="Courier" color="#80475d">lookbook.item_ids</font>, <font name="Courier" color="#80475d">lookbook.outfit_id</font>, <font name="Courier" color="#80475d">lookbook.cutout_path</font>, and <font name="Courier" color="#80475d">lookbook.reset_builder</font>. They carry an item ID, a list of item IDs, an outfit ID, a private image path, or a builder reset flag. Bottom tabs use <font name="Courier" color="#80475d">FLAG_ACTIVITY_CLEAR_TOP</font> and <font name="Courier" color="#80475d">FLAG_ACTIVITY_SINGLE_TOP</font>; when Android reuses an Activity, <font name="Courier" color="#80475d">onNewIntent</font> reloads saved data and redraws it.</p>
+<p>Camera and gallery selection are system handoffs. AndroidX <font name="Courier" color="#80475d">ActivityResultContracts.TakePicture</font> and <font name="Courier" color="#80475d">GetContent</font> launch the system UI and return a result to registered callbacks. The camera receives a <font name="Courier" color="#80475d">FileProvider</font> URI; the gallery returns a content URI. These are handled with the Activity Result API, which provides the result callback while retaining the Intent-based system handoff.</p>
+<h2>5. Persistence: SQLite and SharedPreferences</h2>
+<h3>SQLite database</h3>
+<p>The app uses Android's built-in SQLite through <font name="Courier" color="#80475d">SQLiteOpenHelper</font>; it does not require an external database library or service. The database filename is <font name="Courier" color="#80475d">lookbook.db</font> and the current schema version is <font name="Courier" color="#80475d">2</font>.</p>
+<table>
+<tr><th>Table</th><th>Columns and role</th></tr>
+<tr><td><font name="Courier" color="#80475d">users</font></td><td><font name="Courier" color="#80475d">id</font> primary key, <font name="Courier" color="#80475d">name</font>, <font name="Courier" color="#80475d">age</font>, unique case-insensitive <font name="Courier" color="#80475d">email</font>, salted <font name="Courier" color="#80475d">password_hash</font>, <font name="Courier" color="#80475d">bio</font>, <font name="Courier" color="#80475d">avatar_path</font>, <font name="Courier" color="#80475d">notifications_enabled</font>. One row per local account and profile.</td></tr>
+<tr><td><font name="Courier" color="#80475d">items</font></td><td><font name="Courier" color="#80475d">id</font> primary key, <font name="Courier" color="#80475d">owner_id</font> foreign key, <font name="Courier" color="#80475d">category</font>, <font name="Courier" color="#80475d">name</font>, <font name="Courier" color="#80475d">image_path</font>, <font name="Courier" color="#80475d">placeholder_icon</font>, <font name="Courier" color="#80475d">color</font>, <font name="Courier" color="#80475d">brand</font>. One row per closet item owned by one account.</td></tr>
+<tr><td><font name="Courier" color="#80475d">outfits</font></td><td><font name="Courier" color="#80475d">id</font> primary key, <font name="Courier" color="#80475d">owner_id</font> foreign key, <font name="Courier" color="#80475d">name</font>, <font name="Courier" color="#80475d">style</font>. One row per saved look owned by one account.</td></tr>
+<tr><td><font name="Courier" color="#80475d">outfit_items</font></td><td><font name="Courier" color="#80475d">outfit_id</font>, <font name="Courier" color="#80475d">item_id</font>, and <font name="Courier" color="#80475d">position</font>. Joins outfits to their clothing and records display order. The pair is the primary key. Both foreign keys cascade on deletion.</td></tr>
+</table>
+<p>The many-to-many relationship is normalized: an outfit can contain several items and an item can be reused in several outfits. Both item and outfit rows reference their owner, and indexes support account/category filtering and item-to-outfit lookup. Foreign-key enforcement is enabled. Binary photos are <b>not</b> stored in SQLite. Each image stays in app-private files and the database stores its path.</p>
+<p><font name="Courier" color="#80475d">LookBookDatabase.onCreate</font> creates the tables/indexes. <font name="Courier" color="#80475d">onUpgrade</font> from version 1 creates a legacy owner for existing rows, removes sample rows, and lets the first new account claim remaining personal wardrobe data. Future schema changes must increment <font name="Courier" color="#80475d">DATABASE_VERSION</font> and add a migration that preserves user data. <font name="Courier" color="#80475d">onConfigure</font> enables foreign keys before database operations.</p>
+<h3>Repository operations</h3>
+<p><font name="Courier" color="#80475d">WardrobeRepository.loadItems(userId)</font> and <font name="Courier" color="#80475d">loadOutfits(userId)</font> filter all reads by the signed-in account ID. Outfit reads also collect ordered item IDs from the join table. <font name="Courier" color="#80475d">save(userId, items, outfits)</font> rewrites only that account's rows inside a transaction. It inserts the owner ID on each row and then stores relationships only for items that still exist. If an insert fails, SQLite rolls the transaction back.</p>
+<p>The current UI holds the signed-in account's records in Activity memory and calls <font name="Courier" color="#80475d">save()</font> after a change. The repository is the boundary between screen state and SQLite. New accounts start with no clothing and no outfits. There is no sample seeding code or bundled sample wardrobe.</p>
+<h3>View the database in Android Studio</h3>
+<p>1. Run the app on a debuggable emulator or device and sign in so the database is created. 2. In Android Studio choose <b>View &gt; Tool Windows &gt; App Inspection</b>, then select the <b>Database Inspector</b> tab. 3. Select the LookBook app process and open <font name="Courier" color="#80475d">lookbook.db</font>. Select <font name="Courier" color="#80475d">users</font>, <font name="Courier" color="#80475d">items</font>, <font name="Courier" color="#80475d">outfits</font>, or <font name="Courier" color="#80475d">outfit_items</font> to inspect rows. Refresh after making changes in the app. 4. To export a copy, open <b>View &gt; Tool Windows &gt; Device Explorer</b>, navigate to <font name="Courier" color="#80475d">data/data/com.example.lookbook/databases/</font>, and use <b>Save As</b> on <font name="Courier" color="#80475d">lookbook.db</font>. Open that copy with a SQLite viewer such as DB Browser for SQLite.</p>
+<p>The database belongs to this app installation on this device/emulator. App Inspection requires a debuggable build and a running process; the exported database is a snapshot. Passwords appear only as salted hash values in <font name="Courier" color="#80475d">users.password_hash</font>, not as readable passwords. To connect a new account's clothing rows to its account, check that each <font name="Courier" color="#80475d">items.owner_id</font> matches the <font name="Courier" color="#80475d">users.id</font>; outfits use the same pattern.</p>
+<h3>One-time migration from the previous version</h3>
+<p>The previous prototype stored items/outfits as JSON in SharedPreferences and had no account rows. On account creation or first sign-in after upgrade, <font name="Courier" color="#80475d">migrateLegacyPreferences(userId)</font> imports personal records once and filters out sample IDs. Version 1 SQLite rows are assigned to a temporary legacy owner; the first account claims those rows. The one-time marker is kept in the old preference file.</p>
+<h3>Profile preferences</h3>
+<p><font name="Courier" color="#80475d">UserAccountRepository</font> stores and reads accounts and profile fields in the <font name="Courier" color="#80475d">users</font> table. Passwords are stored as PBKDF2-HMAC-SHA1 hashes with a random per-user salt; plaintext passwords are not saved. Only the active user ID is kept in SharedPreferences to retain the local sign-in session. Avatar bytes live in a private image file; SQLite stores only its path. The removed <font name="Courier" color="#80475d">ProfileRepository</font> and <font name="Courier" color="#80475d">UserProfileRepository</font> are replaced by this single SQLite account/profile repository. The login screen has no password recovery link: adding account recovery requires an email verification service or another trusted recovery mechanism, which this local-only app does not have.</p>
+<h3>Favorites count</h3>
+<p>The home heart adds or removes a saved daily outfit row. Its ID begins with <font name="Courier" color="#80475d">daily_</font>; <font name="Courier" color="#80475d">WardrobeRepository.countFavorites()</font> counts these rows in the signed-in user's outfit list. The Me page displays this value. User-created outfits are included in the Outfits statistic and are not mislabeled as favorites.</p>
+<h2>6. Main user flows</h2>
+<h3>Create an account and sign in</h3>
+<p>1. Sign-up checks the required name, age, email format and password length. Email addresses are normalized to lowercase and must be unique. 2. <font name="Courier" color="#80475d">UserAccountRepository</font> makes a random salt and derives a PBKDF2 password hash before inserting the user and profile into <font name="Courier" color="#80475d">users</font>. 3. The session stores only the active user ID in SharedPreferences. The password and other profile values remain in SQLite. 4. <font name="Courier" color="#80475d">BaseLookBookActivity</font> loads items and outfits using that ID. Every save writes the same owner ID, so another account's rows do not appear in the current closet. 5. Login looks up the normalized email and compares the submitted password hash. Logout clears the active ID and returns to the welcome screen.</p>
+<p>A new installation has an empty wardrobe. Sample image assets and sample seeding have been removed. On upgrade, non-sample personal records are assigned to the first account. The home page shows an add-item prompt when that account has no clothing.</p>
+<h3>Add a clothing item</h3>
+<p>1. Closet opens <font name="Courier" color="#80475d">AddItemActivity</font> using an explicit Intent. 2. The source dialog starts the camera or gallery through a registered Activity Result launcher. 3. The camera writes to a private capture file exposed with <font name="Courier" color="#80475d">FileProvider</font>. The gallery returns a content URI. 4. <font name="Courier" color="#80475d">BackgroundRemovalProcessor</font> asks ML Kit Subject Segmentation for the foreground bitmap. 5. The foreground is written as a temporary PNG. An explicit Intent opens <font name="Courier" color="#80475d">CaptureReviewActivity</font> with the private path. 6. The review screen collects name, category, color and brand, copies the final image to app-private storage, creates a <font name="Courier" color="#80475d">WardrobeItem</font>, and saves the current collections.</p>
+<h3>Generate and save a daily look</h3>
+<p><font name="Courier" color="#80475d">BaseLookBookActivity.randomLook()</font> chooses either a dress or a top/bottom pair, adds shoes when available, includes one <font name="Courier" color="#80475d">Accessories</font> item whenever the user owns one, and otherwise may add a bag. <font name="Courier" color="#80475d">currentDailyLook()</font> restores item IDs from session preferences, or generates a new selection if none can be restored. <font name="Courier" color="#80475d">HomeScreen</font> presents the current pieces without category labels. Its image slots share the available row width. Shuffle creates and persists a new selection. The heart toggles an <font name="Courier" color="#80475d">Outfit</font> with a stable ID generated from sorted item IDs. Saved daily looks appear in the outfits list and contribute to Favorites.</p>
+<h3>Build or edit an outfit</h3>
+<p><font name="Courier" color="#80475d">OutfitBuilderScreen</font> filters closet items by category and stores selections as IDs in <font name="Courier" color="#80475d">chosen</font>. Saving creates or updates an <font name="Courier" color="#80475d">Outfit</font> in SQLite. Editing opens the same builder with the outfit ID and selected IDs in Intent extras. <font name="Courier" color="#80475d">OutfitDetailScreen</font> resolves every stored ID and displays all pieces in the selected outfit.</p>
+<h3>Edit the profile</h3>
+<p><font name="Courier" color="#80475d">ProfileEditScreen</font> loads current values from the signed-in SQLite account, lets the user update name, age and bio, and saves them to <font name="Courier" color="#80475d">users</font>. Email is read-only. A picked avatar is copied to private storage and its path is stored in the account row. The profile screen also reads that user's item, outfit and favorite counts.</p>
+<h2>7. Java source files</h2>
+<p>All files below are in <font name="Courier" color="#80475d">app/src/main/java/com/example/lookbook/</font>.</p>
+<h3>Activities and shared UI</h3>
+<ul><li><font name="Courier" color="#80475d">BaseLookBookActivity.java</font> - shared Activity base. Initializes style colors, account/wardrobe repositories and the active account; loads only that user's records; guards screens until sign-in; handles sign-up session start and logout; provides explicit Intent routes; restores account-specific daily looks; handles camera, gallery, background removal and avatar selection; builds reusable controls; closes database helpers and ML processor in <font name="Courier" color="#80475d">onDestroy</font>.</li><li><font name="Courier" color="#80475d">MainActivity.java</font> - launcher Activity. Displays the welcome page and opens login or sign-up; the Get Started button opens the current session when one exists.</li><li><font name="Courier" color="#80475d">LoginActivity.java</font> - login Activity; delegates its UI to <font name="Courier" color="#80475d">AccountScreen</font>, which verifies the email and password against SQLite.</li><li><font name="Courier" color="#80475d">SignUpActivity.java</font> - registration Activity; delegates to <font name="Courier" color="#80475d">AccountScreen</font>, which creates a unique local account in SQLite.</li><li><font name="Courier" color="#80475d">HomeActivity.java</font> - Activity shell for <font name="Courier" color="#80475d">HomeScreen</font>.</li><li><font name="Courier" color="#80475d">ClosetActivity.java</font> - Activity shell for <font name="Courier" color="#80475d">ClosetScreen</font>.</li><li><font name="Courier" color="#80475d">AddItemActivity.java</font> - opens the camera/gallery source dialog.</li><li><font name="Courier" color="#80475d">CaptureReviewActivity.java</font> - reads the cutout image path from its Intent and displays the item review form.</li><li><font name="Courier" color="#80475d">ItemDetailActivity.java</font> - resolves the incoming item ID and opens the item detail renderer.</li><li><font name="Courier" color="#80475d">ItemEditActivity.java</font> - resolves the incoming item ID and opens the item editor.</li><li><font name="Courier" color="#80475d">CreateOutfitActivity.java</font> - reads reset/edit/selection extras and keeps builder draft state while rerendering.</li><li><font name="Courier" color="#80475d">OutfitDetailActivity.java</font> - resolves the item IDs passed for a look and displays its pieces.</li><li><font name="Courier" color="#80475d">OutfitsActivity.java</font> - Activity shell for the saved outfit library.</li><li><font name="Courier" color="#80475d">ProfileActivity.java</font> - Activity shell for the Me page.</li><li><font name="Courier" color="#80475d">EditProfileActivity.java</font> - Activity shell for profile editing.</li></ul>
+<h3>Screen renderers</h3>
+<ul><li><font name="Courier" color="#80475d">AccountScreen.java</font> - builds login/sign-up forms, checks required fields and email format, requires an 8-character password on signup, provides a show/hide password eye button, calls account creation or password verification, reports duplicate/invalid credentials, starts the user session and navigates between account screens. Password recovery is omitted because this local-only app has no verified recovery service.</li><li><font name="Courier" color="#80475d">HomeScreen.java</font> - builds the daily look card, shuffle action, favorite heart, wardrobe category shortcuts and create-outfit button.</li><li><font name="Courier" color="#80475d">ClosetScreen.java</font> - builds the item search field, category chips, count and item grid; selecting an item opens details.</li><li><font name="Courier" color="#80475d">CaptureReviewScreen.java</font> - displays the cutout and item form, changes category, and saves the image and item record.</li><li><font name="Courier" color="#80475d">ItemDetailScreen.java</font> - displays a selected item and routes to edit or delete.</li><li><font name="Courier" color="#80475d">ItemEditScreen.java</font> - edits a selected item's name, category, color and brand.</li><li><font name="Courier" color="#80475d">OutfitBuilderScreen.java</font> - shows category-filtered closet cards, toggles selected IDs, and saves an outfit name/style.</li><li><font name="Courier" color="#80475d">OutfitDetailScreen.java</font> - builds the selected outfit preview, displaying every resolved item without captions.</li><li><font name="Courier" color="#80475d">SavedOutfitsScreen.java</font> - builds search and style filters, saved outfit cards, and modify/delete actions.</li><li><font name="Courier" color="#80475d">ProfileScreen.java</font> - builds the Me card, avatar, item/outfit/favorite statistics, preferences and log-out action.</li><li><font name="Courier" color="#80475d">ProfileEditScreen.java</font> - builds profile fields, avatar edit action and save/cancel controls.</li><li><font name="Courier" color="#80475d">ProfileAvatar.java</font> - shared circular avatar view. Uses the saved image if present and otherwise shows initials; also provides the edit badge.</li></ul>
+<h3>Models, data, and image processing</h3>
+<ul><li><font name="Courier" color="#80475d">WardrobeItem.java</font> - data model for one clothing item: stable ID, category, name, local image path, optional placeholder glyph, color and brand.</li><li><font name="Courier" color="#80475d">Outfit.java</font> - data model for a saved combination: stable ID, name, style and an ordered copy of item IDs.</li><li><font name="Courier" color="#80475d">LookBookDatabase.java</font> - <font name="Courier" color="#80475d">SQLiteOpenHelper</font> schema owner. Defines database/table names, schema version, foreign keys, indexes, table creation and the place for future upgrade migrations.</li><li><font name="Courier" color="#80475d">WardrobeRepository.java</font> - account-scoped SQLite queries and transactional saves for items/outfits; one-time legacy JSON import excluding sample rows; ownership claim for pre-account records; and daily-favorite counting.</li><li><font name="Courier" color="#80475d">UserAccountRepository.java</font> - creates unique accounts, hashes/verifies passwords, loads and updates each account's profile/settings row, and stores the active user ID in session preferences.</li><li><font name="Courier" color="#80475d">BackgroundRemovalProcessor.java</font> - ML Kit Subject Segmentation wrapper. Takes an image URI, returns a cutout bitmap or an error callback, and releases the segmenter when closed.</li><li><font name="Courier" color="#80475d">LookBookStyle.java</font> - shared color palette, typeface, button/input/card decoration and density conversion helpers.</li></ul>
+<p><font name="Courier" color="#80475d">ProfileRepository.java</font> and <font name="Courier" color="#80475d">UserProfileRepository.java</font> are removed. <font name="Courier" color="#80475d">UserAccountRepository.java</font> now owns both account authentication and profile persistence. The thirteen <font name="Courier" color="#80475d">assets/sample_clothes/*.png</font> demo images and their seed code have been removed; the app begins with an empty wardrobe.</p>
+<h3>Method-level guide for the central classes</h3>
+<p><b><font name="Courier" color="#80475d">BaseLookBookActivity</font> coordinates the app.</b> Android calls <font name="Courier" color="#80475d">onCreate()</font> for a new Activity instance. The base class initializes colors and repositories, registers camera/gallery result launchers, loads the active account, and calls the concrete Activity's <font name="Courier" color="#80475d">renderScreen()</font>. Each concrete Activity supplies <font name="Courier" color="#80475d">pageLayout()</font> and <font name="Courier" color="#80475d">renderScreen()</font>. <font name="Courier" color="#80475d">base()</font> installs the XML root, finds <font name="Courier" color="#80475d">screenRoot</font>, and applies system-bar insets. <font name="Courier" color="#80475d">open()</font> creates explicit Intents and navigation flags. <font name="Courier" color="#80475d">onNewIntent()</font> refreshes state when Android reuses an Activity. <font name="Courier" color="#80475d">onDestroy()</font> closes database helpers and the ML Kit processor.</p>
+<p>Session methods keep accounts separate: <font name="Courier" color="#80475d">startSession()</font> stores the account ID, claims old rows, imports eligible old preferences and loads that account's data; <font name="Courier" color="#80475d">loadActiveUser()</font> reloads only rows for the stored ID; <font name="Courier" color="#80475d">logout()</font> clears it and clears the back stack; <font name="Courier" color="#80475d">save()</font> delegates current in-memory lists to SQLite. Wardrobe methods <font name="Courier" color="#80475d">randomLook()</font> and <font name="Courier" color="#80475d">currentDailyLook()</font> select/restore only IDs belonging to the current user's items. UI helpers create common text, cards, fields, chips, image tiles, navigation and dp-based layout parameters.</p>
+<p><b><font name="Courier" color="#80475d">UserAccountRepository</font> and <font name="Courier" color="#80475d">WardrobeRepository</font> isolate storage.</b> The account repository normalizes email, creates accounts, hashes/verifies passwords, reads profile data, and updates profile/avatar/notifications. The wardrobe repository reads account-scoped records, writes that user's items/outfits/relations in one transaction, migrates old JSON once, claims old SQLite rows, and counts favorites. Screen renderers do not write SQL directly.</p>
+<p><b><font name="Courier" color="#80475d">WardrobeItem</font>, <font name="Courier" color="#80475d">Outfit</font>, and <font name="Courier" color="#80475d">Account</font> are data models.</b> They carry values between screen and repository code; they do not draw views or open database connections. <font name="Courier" color="#80475d">Outfit</font> keeps an ordered list of item IDs. The database stores metadata and relationships; photo bytes stay in app-private files and only a path is stored in the item/account row.</p>
+<p><b>An Activity and its <font name="Courier" color="#80475d">*Screen</font> renderer have different jobs.</b> For example, <font name="Courier" color="#80475d">ClosetActivity</font> selects <font name="Courier" color="#80475d">activity_closet.xml</font>, then delegates to <font name="Courier" color="#80475d">ClosetScreen.show(this)</font>. The Activity handles Android lifecycle and navigation; XML supplies a stable root/background; the renderer builds controls and the current number of item cards. This project-specific split supports data-driven screens. Android also supports fully XML-defined screens and Fragments.</p>
+<p><b>Photo flow:</b> camera/gallery returns a <font name="Courier" color="#80475d">Uri</font>; the base Activity passes it to <font name="Courier" color="#80475d">BackgroundRemovalProcessor</font>; ML Kit calls success/failure asynchronously; the review screen collects metadata and saves a PNG in private files; then the repository saves its path and item fields. <font name="Courier" color="#80475d">FileProvider</font> gives the camera a restricted URI instead of exposing a raw filesystem path.</p>
+<h3>Oral-exam questions to practice</h3>
+<table>
+<tr><th>A professor may ask</th><th>A clear answer</th></tr>
+<tr><td>Why use Activities and Intents?</td><td>Each major screen is an Activity. An explicit Intent names the destination class; small stable IDs travel in extras, and the destination reloads records from SQLite. We avoid passing large images through Intents.</td></tr>
+<tr><td>Why an Activity, renderer and XML layout for a screen?</td><td>The Activity owns lifecycle/navigation, the renderer builds dynamic controls, and XML provides the root/background. This is how this project is organized; it is not an Android requirement.</td></tr>
+<tr><td>Why SQLite?</td><td>Accounts, items and outfits are structured related data. Tables, foreign keys, filters and transactions fit these records better than storing all records in one preferences string.</td></tr>
+<tr><td>Why an <font name="Courier" color="#80475d">outfit_items</font> table?</td><td>One outfit has many items and an item may be reused in many outfits. This is a many-to-many relation; <font name="Courier" color="#80475d">position</font> preserves order.</td></tr>
+<tr><td>How are users' closets separated?</td><td>Every item/outfit has <font name="Courier" color="#80475d">owner_id</font>; repository reads filter on it and saves set it to the signed-in account ID.</td></tr>
+<tr><td>Why hash passwords?</td><td>The app creates a random 16-byte salt and derives a 256-bit PBKDF2 hash. Login derives the candidate and uses <font name="Courier" color="#80475d">MessageDigest.isEqual</font>; plaintext isn't stored.</td></tr>
+<tr><td>Is account security production-ready?</td><td>No. This is local-only authentication without a server, verified email, recovery, cross-device sync or server-side rate limiting. Hashing is safer than plaintext but does not make it a production auth service.</td></tr>
+<tr><td>Why also use SharedPreferences?</td><td>It holds small session and daily-look state. Relational account/wardrobe/outfit data belongs in SQLite.</td></tr>
+<tr><td>What do <font name="Courier" color="#80475d">final</font>, <font name="Courier" color="#80475d">abstract</font>, and <font name="Courier" color="#80475d">public</font> mean?</td><td><font name="Courier" color="#80475d">final</font> prevents inheritance (or reassignment for a field); <font name="Courier" color="#80475d">abstract</font> means a base type needs a concrete subclass; <font name="Courier" color="#80475d">public</font> controls visibility outside the package. They answer different questions. <font name="Courier" color="#80475d">final</font> does not make an object immutable.</td></tr>
+<tr><td>How are schema upgrades handled?</td><td><font name="Courier" color="#80475d">SQLiteOpenHelper</font> compares the stored DB version with <font name="Courier" color="#80475d">DATABASE_VERSION</font> and runs <font name="Courier" color="#80475d">onUpgrade</font>. Version 1-to-2 adds accounts/ownership and puts pre-account records under a temporary owner for the first account to claim.</td></tr>
+<tr><td>How is a daily look generated and favorited?</td><td>It chooses a dress or top/bottom combination, then available shoes and sometimes a bag from the active user's closet. Selected item IDs are persisted. The heart toggles a saved outfit with a <font name="Courier" color="#80475d">daily_</font> ID; the profile counts those separately.</td></tr>
+<tr><td>Why store image paths instead of image bytes in SQLite?</td><td>Photos are larger binary files and are kept in app-private storage. The database stores each file's path and its clothing metadata. Deletion should also clean up the file.</td></tr>
+</table>
+<h2>8. XML layouts and Android resources</h2>
+<h3>Layout files (<font name="Courier" color="#80475d">app/src/main/res/layout/</font>)</h3>
+<ul><li><font name="Courier" color="#80475d">activity_main.xml</font> - complete welcome layout.</li><li><font name="Courier" color="#80475d">activity_login.xml</font>, <font name="Courier" color="#80475d">activity_signup.xml</font> - account screen roots.</li><li><font name="Courier" color="#80475d">activity_home.xml</font>, <font name="Courier" color="#80475d">activity_closet.xml</font>, <font name="Courier" color="#80475d">activity_add_item.xml</font>, <font name="Courier" color="#80475d">activity_capture_review.xml</font> - daily look, closet, add-photo and image-review roots.</li><li><font name="Courier" color="#80475d">activity_item_detail.xml</font>, <font name="Courier" color="#80475d">activity_item_edit.xml</font> - item detail/edit roots.</li><li><font name="Courier" color="#80475d">activity_create_outfit.xml</font>, <font name="Courier" color="#80475d">activity_outfit_detail.xml</font>, <font name="Courier" color="#80475d">activity_outfits.xml</font> - builder, outfit detail and saved outfits roots.</li><li><font name="Courier" color="#80475d">activity_profile.xml</font>, <font name="Courier" color="#80475d">activity_edit_profile.xml</font> - profile and profile editor roots.</li></ul>
+<p>Each layout belongs to its Activity. The shell resources provide the page root, shared background and content container. Renderer classes then add data-driven controls. Repeated item and outfit cards are built in Java because their count/content changes with the user's closet.</p>
+<h3>Drawables, font, and images</h3>
+<ul><li><font name="Courier" color="#80475d">drawable/bg_button.xml</font>, <font name="Courier" color="#80475d">bg_input.xml</font> - reusable button and input backgrounds.</li><li><font name="Courier" color="#80475d">drawable/ic_camera.xml</font>, <font name="Courier" color="#80475d">ic_gallery.xml</font>, <font name="Courier" color="#80475d">ic_search.xml</font>, <font name="Courier" color="#80475d">ic_edit.xml</font>, <font name="Courier" color="#80475d">ic_visibility.xml</font>, <font name="Courier" color="#80475d">ic_visibility_off.xml</font> - camera, gallery, search, edit and password visibility vectors.</li><li><font name="Courier" color="#80475d">drawable/ic_favorite.xml</font>, <font name="Courier" color="#80475d">ic_favorite_outline.xml</font> - filled/outline heart states.</li><li><font name="Courier" color="#80475d">drawable/ic_category_bag.xml</font>, <font name="Courier" color="#80475d">ic_category_bottom.xml</font>, <font name="Courier" color="#80475d">ic_category_shoe.xml</font>, <font name="Courier" color="#80475d">ic_category_top.xml</font> - closet category vectors.</li><li><font name="Courier" color="#80475d">drawable/ic_nav_home.xml</font>, <font name="Courier" color="#80475d">ic_nav_closet.xml</font>, <font name="Courier" color="#80475d">ic_nav_create.xml</font>, <font name="Courier" color="#80475d">ic_nav_outfits.xml</font>, <font name="Courier" color="#80475d">ic_nav_me.xml</font> - bottom navigation vectors.</li><li><font name="Courier" color="#80475d">drawable/ic_settings_goal.xml</font>, <font name="Courier" color="#80475d">ic_settings_notifications.xml</font>, <font name="Courier" color="#80475d">ic_settings_weather.xml</font> - profile preference vectors.</li><li><font name="Courier" color="#80475d">drawable/ic_launcher_background.xml</font>, <font name="Courier" color="#80475d">drawable-v24/ic_launcher_foreground.xml</font>, <font name="Courier" color="#80475d">mipmap-anydpi-v26/ic_launcher.xml</font>, <font name="Courier" color="#80475d">ic_launcher_round.xml</font>, and density-specific mipmap WebP files - app launcher icon layers and variants.</li><li><font name="Courier" color="#80475d">drawable-nodpi/lookbook_background.png</font> - shared bedroom illustration background.</li><li><font name="Courier" color="#80475d">font/jua_regular.ttf</font> - bundled Jua typeface used in the UI.</li><li><font name="Courier" color="#80475d">assets/licenses/Jua-OFL.txt</font> - license for the bundled Jua font.</li><li>No demo clothing images or preloaded wardrobe records are bundled. Users add their own clothing after creating an account.</li></ul>
+<h3>Values and platform configuration</h3>
+<ul><li><font name="Courier" color="#80475d">values/colors.xml</font> - named LookBook colors.</li><li><font name="Courier" color="#80475d">values/strings.xml</font> - app label and shared strings.</li><li><font name="Courier" color="#80475d">values/themes.xml</font>, <font name="Courier" color="#80475d">values-night/themes.xml</font> - Android theme in day/night resource configurations.</li><li><font name="Courier" color="#80475d">xml/file_paths.xml</font> - limits which private files the camera FileProvider may expose.</li><li><font name="Courier" color="#80475d">xml/backup_rules.xml</font>, <font name="Courier" color="#80475d">xml/data_extraction_rules.xml</font> - Android app backup/restore selection.</li></ul>
+<h2>9. Build configuration, dependencies, and tools</h2>
+<ul><li><font name="Courier" color="#80475d">settings.gradle</font> - includes the app module and configures plugin/dependency repositories.</li><li>root <font name="Courier" color="#80475d">build.gradle</font> - root plugin declaration.</li><li><font name="Courier" color="#80475d">app/build.gradle</font> - Android application plugin, namespace/application ID, SDK levels, Java compatibility, version, and dependencies.</li><li><font name="Courier" color="#80475d">gradle/libs.versions.toml</font> - version catalog for Android Gradle Plugin, AndroidX Activity, AppCompat, Material, ConstraintLayout, JUnit and Espresso.</li><li><font name="Courier" color="#80475d">gradle/wrapper/gradle-wrapper.properties</font> and <font name="Courier" color="#80475d">gradle/wrapper/gradle-wrapper.jar</font> - pinned Gradle wrapper distribution.</li><li><font name="Courier" color="#80475d">gradlew</font>, <font name="Courier" color="#80475d">gradlew.bat</font> - Unix/Windows wrapper launchers.</li><li><font name="Courier" color="#80475d">gradle/gradle-daemon-jvm.properties</font>, <font name="Courier" color="#80475d">gradle.properties</font> - Gradle daemon JDK and Gradle process settings.</li><li><font name="Courier" color="#80475d">AndroidManifest.xml</font> - launcher and private Activity declarations, app theme, ML Kit model metadata and FileProvider.</li><li><font name="Courier" color="#80475d">.gitignore</font> - excludes generated/local project files from Git.</li><li><font name="Courier" color="#80475d">app/src/test/.../ExampleUnitTest.java</font>, <font name="Courier" color="#80475d">app/src/androidTest/.../ExampleInstrumentedTest.java</font> - Android Studio starter examples; they are not comprehensive product tests.</li><li><font name="Courier" color="#80475d">app/src/main/keepRules/rules.keep</font> - empty placeholder for optional code-shrinker keep rules.</li><li><font name="Courier" color="#80475d">APP_DOCUMENTATION.md</font>, <font name="Courier" color="#80475d">APP_DOCUMENTATION.html</font>, <font name="Courier" color="#80475d">APP_DOCUMENTATION.pdf</font> - this source guide and its rendered formats.</li><li><font name="Courier" color="#80475d">local.properties</font> - machine-local Android SDK location; do not commit personal machine paths.</li></ul>
+<h3>Libraries and APIs used</h3>
+<table>
+<tr><th>Tool/library</th><th>Use</th></tr>
+<tr><td>Android SDK / Android Studio</td><td>Build, package, run and debug the Android application.</td></tr>
+<tr><td>Java 11 language compatibility</td><td>Source and target compatibility configured in Gradle.</td></tr>
+<tr><td>AndroidX AppCompat</td><td>Base Activity and compatibility UI APIs.</td></tr>
+<tr><td>AndroidX Activity Result API</td><td>Lifecycle-aware camera/gallery request and result callbacks.</td></tr>
+<tr><td>AndroidX Core <font name="Courier" color="#80475d">FileProvider</font></td><td>Secure camera access to an app-private capture file.</td></tr>
+<tr><td>Android Material Components</td><td>Theme and UI library dependency.</td></tr>
+<tr><td>Android <font name="Courier" color="#80475d">SQLiteOpenHelper</font> / SQLite</td><td>Local relational persistence for accounts, profiles, closet items, outfits and ownership links.</td></tr>
+<tr><td>Android <font name="Courier" color="#80475d">SharedPreferences</font></td><td>Active user ID, one-time legacy migration marker and per-account daily-look selection IDs.</td></tr>
+<tr><td>Google ML Kit Subject Segmentation</td><td>On-device clothing foreground cutout processing.</td></tr>
+<tr><td>Android platform Views / XML resources</td><td>Screen controls, layouts, drawables and app configuration.</td></tr>
+<tr><td>JUnit / AndroidX Test / Espresso</td><td>Test dependencies from the starter Android project; no comprehensive app suite is present.</td></tr>
+</table>
+<p>No ORM (such as Room), remote database, analytics SDK, external icon package, or account service is configured.</p>
+<h2>10. Data safety, lifecycle, and maintenance notes</h2>
+<ul><li>Database reads use <font name="Courier" color="#80475d">Cursor</font> objects with try-with-resources so cursors close after use.</li><li>A write is atomic because all related row changes run in a transaction.</li><li>Foreign-key cascades prevent an outfit relation from pointing at a removed item/outfit.</li><li>Photos are stored as files; deleting an item row does not currently remove its image file. A future cleanup may delete an image when no record refers to it.</li><li>The one-time legacy import is guarded by a preference flag. If changing the migration, keep it repeatable-safe and do not mark it complete before the transaction succeeds.</li><li>When the schema changes, increment <font name="Courier" color="#80475d">DATABASE_VERSION</font> and add a data-preserving <font name="Courier" color="#80475d">onUpgrade</font> path. Avoid dropping tables containing user data.</li><li>Activities reload records when reused with <font name="Courier" color="#80475d">onNewIntent</font>; the base Activity closes the SQLite helper and ML Kit processor during destruction.</li><li><font name="Courier" color="#80475d">SharedPreferences</font> values are local to this app installation. Clearing app data removes them and the SQLite database/files.</li></ul>
+<h2>11. Tests and exception-handling status</h2>
+<h3>Tests present in the repository</h3>
+<p>Gradle includes JUnit, AndroidX Test and Espresso dependencies, but the checked-in test classes are Android Studio starter examples:</p>
+<ul><li><font name="Courier" color="#80475d">ExampleUnitTest</font> only asserts that <font name="Courier" color="#80475d">2 + 2</font> equals <font name="Courier" color="#80475d">4</font>; it does not call LookBook code.</li><li><font name="Courier" color="#80475d">ExampleInstrumentedTest</font> only checks that the app package is <font name="Courier" color="#80475d">com.example.lookbook</font>; it does not test a screen, account, database or photo flow.</li></ul>
+<p>So <b>the app's tests are not complete</b>. There is no meaningful automated coverage for registration/login, account isolation, schema migration, item/outfit persistence, favorites, editing, image handling or UI navigation. Test libraries are tools, not evidence that tests exist. Useful next tests would cover duplicate email and wrong password; that stored passwords are not plaintext; two-user ownership isolation; outfit item order and transaction rollback; favorite counting; malformed/legacy import; and Espresso flows for signup, adding an item, creating an outfit, favoriting and logout. Device/emulator tests are needed for Android APIs and ML Kit.</p>
+<h3>Existing error handling</h3>
+<ul><li><font name="Courier" color="#80475d">AccountScreen</font> validates missing fields, email syntax, signup password length, duplicate email and incorrect credentials, then shows a Toast.</li><li>SQLite's unique email constraint is caught as <font name="Courier" color="#80475d">SQLiteConstraintException</font> in <font name="Courier" color="#80475d">UserAccountRepository.createAccount()</font> and returned as a duplicate-account result.</li><li>Password provider errors (<font name="Courier" color="#80475d">GeneralSecurityException</font>) become <font name="Courier" color="#80475d">IllegalStateException</font>. The account screen does not catch unexpected database/crypto exceptions.</li><li>Database cursors use try-with-resources so they close automatically. <font name="Courier" color="#80475d">WardrobeRepository.save()</font> and <font name="Courier" color="#80475d">claimLegacyRows()</font> always call <font name="Courier" color="#80475d">endTransaction()</font> in <font name="Courier" color="#80475d">finally</font>; they call <font name="Courier" color="#80475d">setTransactionSuccessful()</font> only after all statements succeed, so SQLite rolls back a failed write.</li><li>Camera launch, avatar file copy, cutout preparation and capture-review save catch file/image errors and show a generic message. <font name="Courier" color="#80475d">BackgroundRemovalProcessor</font> forwards asynchronous ML Kit failure to its failure listener and catches synchronous image/URI setup errors.</li><li>Old JSON migration catches malformed input so it does not stop startup. The catch is broad and silent, so a bad record can cause the rest of that old JSON array to be skipped without a visible warning.</li></ul>
+<p><b>Exception handling is partial, not complete.</b> Some file API return values are ignored (<font name="Courier" color="#80475d">mkdirs()</font>, <font name="Courier" color="#80475d">Bitmap.compress()</font>, <font name="Courier" color="#80475d">File.delete()</font>); a failure may leave a partial/orphan image or may not be reported. Broad <font name="Courier" color="#80475d">catch (Exception)</font> can hide the real cause. Most SQLite read/write exceptions are not translated into user-facing recovery messages. Some image decode paths can return <font name="Courier" color="#80475d">null</font> and render a blank image. There is no app-wide crash reporting/logging strategy. Improvements would catch expected error types close to their source, check every file/bitmap result, safely log technical causes, and show a recovery action without exposing sensitive data.</p>
+<p>This is a source inspection, not a claim that tests were executed in this turn. The earlier Java compilation did not prove runtime behavior or test coverage.</p>
+<h2>12. Build and verification</h2>
+<p>Open the project root in Android Studio, sync Gradle, select a device/emulator, and run the <font name="Courier" color="#80475d">app</font> configuration. <font name="Courier" color="#80475d">Build &gt; Make Project</font> compiles the current sources and resources. Install the compile SDK requested by Gradle if Android Studio prompts for it. The app's minimum SDK is 24 and target SDK is 37.</p>
+<p>Prior work compiled all 34 Java files against cached Android/AndroidX dependencies. A full <font name="Courier" color="#80475d">gradlew assembleDebug</font> could not be verified: the configured Java 25 toolchain download was unavailable, and the Java 17 retry could not connect to Gradle's local daemon. Build packaging and runtime behavior still need verification in Android Studio and on a working device/emulator.</p>
 </body></html>
