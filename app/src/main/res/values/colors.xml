@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pink_light">#F9E8EC</color>
+    <color name="pink_primary">#E8BFC9</color>
+    <color name="pink_dark">#8F596B</color>
+    <color name="cream">#FFF9F7</color>
+    <color name="white">#FFFFFF</color>
+    <color name="text_dark">#3D3035</color>
+    <color name="text_gray">#95868B</color>
+    <color name="border">#EADDE1</color>
+    <color name="background">#FFFAF9</color>
+
+    <color name="lb_ink">#493640</color>
+    <color name="lb_muted">#95838B</color>
+    <color name="lb_rose">#92566A</color>
+    <color name="lb_pink">#F6E8EC</color>
+    <color name="lb_paper">#FFFAF8</color>
+    <color name="lb_line">#EADDE1</color>
+</resources>

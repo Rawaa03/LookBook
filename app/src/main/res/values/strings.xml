@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LookBook</string>
+    <string name="welcome">Welcome to LookBook</string>
+    <string name="welcome_subtitle">Your style, your wardrobe, your story.</string>
+    <string name="login">Login</string>
+    <string name="signup">Sign Up</string>
+    <string name="email">Email address</string>
+    <string name="password">Password</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="no_account">Don\'t have an account?</string>
+    <string name="get_started">Let\'s get started</string>
+    <string name="fill_fields">Please fill in all fields.</string>
+    <string name="invalid_email">Please enter a valid email.</string>
+    <string name="daily_look">Your daily look</string>
+    <string name="my_closet">My closet</string>
+    <string name="create_outfit">Create an outfit</string>
+    <string name="save_outfit">Save outfit</string>
+</resources>

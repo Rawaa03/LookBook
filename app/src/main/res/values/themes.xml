@@ -1,0 +1,13 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Base.Theme.LookBook" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/pink_dark</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/pink_primary</item>
+        <item name="colorSurface">@color/cream</item>
+        <item name="android:statusBarColor">@color/cream</item>
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Theme.LookBook" parent="Base.Theme.LookBook" />
+</resources>
+
