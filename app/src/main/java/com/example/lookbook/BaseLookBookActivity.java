@@ -121,11 +121,14 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
         }
      void account(boolean sign) { open(sign?LoginActivity.class:SignUpActivity.class,null,false); }
      void home() { open(HomeActivity.class,null,true); }
-     void closet() { open(ClosetActivity.class,null,true); }
-     void closet(String category) {
+     void closet() {
         android.content.Intent intent=new android.content.Intent(this,ClosetActivity.class);
-        intent.putExtra(EXTRA_CLOSET_CATEGORY,category);
+        intent.putExtra(EXTRA_CLOSET_CATEGORY,filter);
         open(ClosetActivity.class,intent,true);
+     }
+     void closet(String category) {
+        filter=category;
+        closet();
      }
      void profile(){open(ProfileActivity.class,null,true);}
      void editProfile(){if(this instanceof EditProfileActivity)renderScreen();else open(EditProfileActivity.class,null,false);}
@@ -255,10 +258,24 @@ public abstract class BaseLookBookActivity extends AppCompatActivity {
             frame.addView(icon,new FrameLayout.LayoutParams(-1,-1));
             }
         TextView name=text(i.name,14,ink,true);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams np=p(-1,26);
         np.topMargin=d(4);
         c.addView(name,np);
-        c.addView(text(i.category,12,muted,false));
+        TextView category=text(i.category,12,muted,false);
+        category.setSingleLine(true);
+        category.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        c.addView(category,p(-1,18));
+        String metadata=(i.color.isEmpty()?"":"Color: "+i.color)
+                +(i.color.isEmpty()||i.brand.isEmpty()?"":"  ·  ")
+                +(i.brand.isEmpty()?"":"Brand: "+i.brand);
+        if(!metadata.isEmpty()){
+            TextView details=text(metadata,10,muted,false);
+            details.setSingleLine(true);
+            details.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            c.addView(details,p(-1,17));
+        }
         if(selectable){
             TextView check=text(chosen.contains(i.id)?"✓":"+ ",16,rose,true);
             check.setGravity(17);

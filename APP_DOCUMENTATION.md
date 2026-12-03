@@ -51,7 +51,7 @@ The non-welcome layouts are shared page shells: a `FrameLayout` holds the backgr
 
 App navigation uses **explicit Intents**, which identify a destination Activity class. `BaseLookBookActivity.open(...)` centralizes common destinations. Detail pages receive stable IDs in Intent extras, then load the current record from the repository. This avoids passing large image bitmaps between Activities.
 
-The shared extra names are `lookbook.item_id`, `lookbook.item_ids`, `lookbook.outfit_id`, `lookbook.cutout_path`, and `lookbook.reset_builder`. They carry an item ID, a list of item IDs, an outfit ID, a private image path, or a builder reset flag. Bottom tabs use `FLAG_ACTIVITY_CLEAR_TOP` and `FLAG_ACTIVITY_SINGLE_TOP`; when Android reuses an Activity, `onNewIntent` reloads saved data and redraws it.
+The shared extra names are `lookbook.item_id`, `lookbook.item_ids`, `lookbook.outfit_id`, `lookbook.cutout_path`, `lookbook.reset_builder`, and `lookbook.closet_category`. They carry an item ID, a list of item IDs, an outfit ID, a private image path, a builder reset flag, or a closet filter category. Home category cards pass their category to `ClosetActivity`, which applies and consumes that extra before rendering. Bottom tabs use `FLAG_ACTIVITY_CLEAR_TOP` and `FLAG_ACTIVITY_SINGLE_TOP`; when Android reuses an Activity, `onNewIntent` reloads saved data and redraws it.
 
 Camera and gallery selection are system handoffs. AndroidX `ActivityResultContracts.TakePicture` and `GetContent` launch the system UI and return a result to registered callbacks. The camera receives a `FileProvider` URI; the gallery returns a content URI. These are handled with the Activity Result API, which provides the result callback while retaining the Intent-based system handoff.
 
@@ -69,6 +69,8 @@ The app uses Android's built-in SQLite through `SQLiteOpenHelper`; it does not r
 | `outfit_items` | `outfit_id`, `item_id`, and `position`. Joins outfits to their clothing and records display order. The pair is the primary key. Both foreign keys cascade on deletion. |
 
 The many-to-many relationship is normalized: an outfit can contain several items and an item can be reused in several outfits. Both item and outfit rows reference their owner, and indexes support account/category filtering and item-to-outfit lookup. Foreign-key enforcement is enabled. Binary photos are **not** stored in SQLite. Each image stays in app-private files and the database stores its path.
+
+Account values such as name, age, email, password hash, bio and avatar path are stored in the `users` table only. SharedPreferences is retained for small key/value state that does not need relational queries: `lookbook_session` stores the active user's ID and that user's selected daily-look item IDs; `lookbook` holds a one-time legacy migration marker and the old prototype JSON while it is imported. The active user ID is a session pointer, not a second copy of the account. This split keeps account/wardrobe records queryable in SQLite while keeping simple session state easy to read and update.
 
 `LookBookDatabase.onCreate` creates the tables/indexes. `onUpgrade` from version 1 creates a legacy owner for existing rows, removes sample rows, and lets the first new account claim remaining personal wardrobe data. Future schema changes must increment `DATABASE_VERSION` and add a migration that preserves user data. `onConfigure` enables foreign keys before database operations.
 
